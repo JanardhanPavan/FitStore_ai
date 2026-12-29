@@ -239,6 +239,8 @@ fun GlassButton(
     icon: ImageVector? = null,
     enabled: Boolean = true,
     trailing: String? = null,
+    /** Shows the loading dots in place of the icon and takes no taps. */
+    busy: Boolean = false,
 ) {
     val c = Fit.colors
     val accent = Fit.accent
@@ -258,15 +260,15 @@ fun GlassButton(
     }
     Row(
         modifier
-            .springyClick(enabled = enabled, onClick = onClick)
-            .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
+            .springyClick(enabled = enabled && !busy, onClick = onClick)
+            .graphicsLayer { alpha = if (enabled || busy) 1f else 0.45f }
             .then(surface)
             .defaultMinSize(minHeight = 52.dp)
             .padding(horizontal = 22.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(Space.s, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) Icon(icon, null, Modifier.size(20.dp), tint = fg)
+        if (busy) LoadingDots(size = 24.dp, color = fg) else if (icon != null) Icon(icon, null, Modifier.size(20.dp), tint = fg)
         Text(text, style = Fit.type.labelLarge, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (trailing != null) Text(trailing, style = Fit.type.labelLarge, color = fg, maxLines = 1)
     }

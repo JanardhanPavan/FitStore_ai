@@ -33,12 +33,12 @@ import com.fitstore.app.core.designsystem.FitScreen
 import com.fitstore.app.core.designsystem.GlassButton
 import com.fitstore.app.core.designsystem.GlassCard
 import com.fitstore.app.core.designsystem.GlassIconButton
+import com.fitstore.app.core.designsystem.Loading
 import com.fitstore.app.core.designsystem.Pillar
 import com.fitstore.app.core.designsystem.ProductArt
 import com.fitstore.app.core.designsystem.ProgressLine
 import com.fitstore.app.core.designsystem.SampleNote
 import com.fitstore.app.core.designsystem.SectionHeader
-import com.fitstore.app.core.designsystem.Skeleton
 import com.fitstore.app.core.designsystem.Space
 import com.fitstore.app.core.designsystem.Stat
 import com.fitstore.app.core.designsystem.StatRow
@@ -92,7 +92,7 @@ fun ReportScreen(go: Navigator, vm: ReportViewModel = hiltViewModel()) {
         actions = { if (count > 0) GlassIconButton(FitIcons.Cart, "Cart, $count items", { go.to(Routes.CART) }, badge = count) },
     ) {
         if (r == null) {
-            items(3) { Skeleton(height = 150.dp) }
+            item { Loading("Putting your week together") }
             return@FitScreen
         }
         val format = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)

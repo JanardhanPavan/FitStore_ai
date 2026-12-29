@@ -39,10 +39,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.fitstore.app.core.designsystem.ChipRow
 import com.fitstore.app.core.designsystem.Bar
 import com.fitstore.app.core.designsystem.BarChart
 import com.fitstore.app.core.designsystem.ButtonKind
+import com.fitstore.app.core.designsystem.ChipRow
 import com.fitstore.app.core.designsystem.Fit
 import com.fitstore.app.core.designsystem.FitIcons
 import com.fitstore.app.core.designsystem.FitScreen
@@ -54,6 +54,7 @@ import com.fitstore.app.core.designsystem.GlassIconButton
 import com.fitstore.app.core.designsystem.GlassSheet
 import com.fitstore.app.core.designsystem.Hairline
 import com.fitstore.app.core.designsystem.ListRow
+import com.fitstore.app.core.designsystem.Loading
 import com.fitstore.app.core.designsystem.MacroMeter
 import com.fitstore.app.core.designsystem.MessageState
 import com.fitstore.app.core.designsystem.Pillar
@@ -62,7 +63,6 @@ import com.fitstore.app.core.designsystem.RingValue
 import com.fitstore.app.core.designsystem.Rings
 import com.fitstore.app.core.designsystem.SampleNote
 import com.fitstore.app.core.designsystem.SectionHeader
-import com.fitstore.app.core.designsystem.Skeleton
 import com.fitstore.app.core.designsystem.Space
 import com.fitstore.app.core.designsystem.Stat
 import com.fitstore.app.core.designsystem.StatRow
@@ -118,7 +118,7 @@ fun FoodScreen(go: Navigator, vm: FoodViewModel = hiltViewModel()) {
         },
     ) {
         if (s == null) {
-            items(3) { Skeleton(height = 150.dp) }
+            item { Loading("Getting your meals") }
             return@FitScreen
         }
         item(key = "days") {
@@ -241,7 +241,7 @@ fun AddFoodScreen(go: Navigator, vm: AddFoodViewModel = hiltViewModel()) {
         item { SectionHeader(if (query.isBlank()) "Often logged" else "Results") }
         val list = results
         if (list == null) {
-            items(4) { Skeleton(height = 64.dp) }
+            item { Loading("Searching") }
         } else if (list.isEmpty()) {
             item { MessageState(FitIcons.Food, "No match for \"${query.trim()}\"", "Try a simpler name, like the main ingredient.") }
         } else {
@@ -263,7 +263,7 @@ fun FoodScanScreen(go: Navigator, vm: FoodScanViewModel = hiltViewModel()) {
         "Scan a meal",
         onBack = go::back,
         bottomAction = {
-            if (s.found.isEmpty()) GlassButton(if (s.busy) "Looking at your plate" else "Scan sample plate", vm::scan, Modifier.weight(1f), enabled = !s.busy, icon = FitIcons.Scan)
+            if (s.found.isEmpty()) GlassButton(if (s.busy) "Looking at your plate" else "Scan sample plate", vm::scan, Modifier.weight(1f), busy = s.busy, icon = FitIcons.Scan)
             else GlassButton("Add to ${meal.label.lowercase()}", { vm.save(); go.back() }, Modifier.weight(1f), trailing = "${s.found.sumOf { (it.food.calories * it.servings).toInt() }} kcal")
         },
     ) {

@@ -321,6 +321,7 @@ class AppWalkTest {
         tap("Got it")
         tap("Find my device")
         see(hasText("Looking for devices"))
+        snap("53-searching")
         pass(1_500)
         see("Forerunner 265")
         snap("34-devices")

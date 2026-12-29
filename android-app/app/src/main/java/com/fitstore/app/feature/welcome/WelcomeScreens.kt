@@ -200,7 +200,7 @@ private fun AuthScreen(vm: WelcomeViewModel, onBack: () -> Unit) {
         item {
             GlassButton(
                 when { f.busy -> "One moment"; f.creating -> "Create account"; else -> "Sign in" },
-                vm::submit, Modifier.fillMaxWidth().padding(top = Space.s), enabled = !f.busy,
+                vm::submit, Modifier.fillMaxWidth().padding(top = Space.s), busy = f.busy,
             )
         }
         item {

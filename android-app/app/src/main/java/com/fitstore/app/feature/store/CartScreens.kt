@@ -132,7 +132,7 @@ fun CheckoutScreen(go: Navigator, vm: CheckoutViewModel = hiltViewModel()) {
         "Checkout",
         onBack = go::back,
         bottomAction = {
-            GlassButton(if (s.placing) "Placing your order" else "Place order", vm::place, Modifier.weight(1f), enabled = !s.placing, trailing = if (s.placing) null else rupees(cart.total))
+            GlassButton(if (s.placing) "Placing your order" else "Place order", vm::place, Modifier.weight(1f), busy = s.placing, trailing = if (s.placing) null else rupees(cart.total))
         },
         overlay = {
             GlassSheet(editing, "Delivery address", { editing = false }) {

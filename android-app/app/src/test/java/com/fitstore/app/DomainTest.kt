@@ -1,6 +1,8 @@
 package com.fitstore.app
 
 import com.fitstore.app.core.model.Motion
+import com.fitstore.app.core.designsystem.spread
+import com.fitstore.app.core.designsystem.turns
 import com.fitstore.app.core.domain.Motions
 import com.fitstore.app.core.domain.Joint
 import com.fitstore.app.core.data.SampleProducts
@@ -135,5 +137,15 @@ class DomainTest {
             assertTrue(p[Joint.Head]!!.x < p[Joint.ShoulderL]!!.x && wrist.x < elbow.x - 0.08f)
             assertEquals(elbow.y, wrist.y, 0.03f)
         }
+    }
+
+    @Test
+    fun `the loading dots meet in the middle and each round joins the next`() {
+        assertEquals(0f, spread(0f), 0f)
+        assertEquals(1f, spread(0.4f), 0f)
+        assertEquals(0f, spread(0.8f), 0f)
+        assertEquals(0f, spread(1f), 0f)
+        val whole = turns(1f) - turns(0f)
+        assertEquals(whole.toInt().toFloat(), whole, 0.0001f)
     }
 }

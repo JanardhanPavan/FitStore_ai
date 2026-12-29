@@ -30,9 +30,9 @@ import androidx.lifecycle.viewModelScope
 import com.fitstore.app.core.data.AccountRepository
 import com.fitstore.app.core.data.CatalogRepository
 import com.fitstore.app.core.data.FoodRepository
+import com.fitstore.app.core.data.HealthRepository
 import com.fitstore.app.core.data.OrderRepository
 import com.fitstore.app.core.data.RunRepository
-import com.fitstore.app.core.data.HealthRepository
 import com.fitstore.app.core.data.WorkoutRepository
 import com.fitstore.app.core.data.on
 import com.fitstore.app.core.designsystem.Bar
@@ -45,6 +45,7 @@ import com.fitstore.app.core.designsystem.GlassButton
 import com.fitstore.app.core.designsystem.GlassCard
 import com.fitstore.app.core.designsystem.IconBadge
 import com.fitstore.app.core.designsystem.ListRow
+import com.fitstore.app.core.designsystem.Loading
 import com.fitstore.app.core.designsystem.LocalPillar
 import com.fitstore.app.core.designsystem.Pillar
 import com.fitstore.app.core.designsystem.PoseFigure
@@ -54,7 +55,6 @@ import com.fitstore.app.core.designsystem.RingValue
 import com.fitstore.app.core.designsystem.Rings
 import com.fitstore.app.core.designsystem.SampleNote
 import com.fitstore.app.core.designsystem.SectionHeader
-import com.fitstore.app.core.designsystem.Skeleton
 import com.fitstore.app.core.designsystem.Space
 import com.fitstore.app.core.designsystem.Stat
 import com.fitstore.app.core.designsystem.StatRow
@@ -151,7 +151,7 @@ fun HomeScreen(go: Navigator, vm: HomeViewModel = hiltViewModel(), updates: Upda
         overlay = { UpdateSheet(updating, update, updates::download, { updating = false; updates.postpone() }, { updating = false }) },
     ) {
         if (s == null) {
-            items(3) { Skeleton(height = 160.dp) }
+            item { Loading("Getting your day ready") }
             return@FitScreen
         }
         if (update.update != null && !update.postponed) item(key = "update") { UpdateCard(update) { updating = true } }

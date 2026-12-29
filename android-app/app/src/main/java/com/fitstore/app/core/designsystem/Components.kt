@@ -4,13 +4,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,7 +36,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -303,18 +296,6 @@ fun MessageState(
         Text(detail, style = Fit.type.bodyMedium, color = Fit.colors.textMuted, textAlign = TextAlign.Center)
         if (action != null) GlassButton(action, onAction, Modifier.padding(top = Space.s), kind = ButtonKind.Glass)
     }
-}
-
-/** Placeholder block shown while data loads. */
-@Composable
-fun Skeleton(modifier: Modifier = Modifier, height: Dp = 96.dp) {
-    val pulse by rememberInfiniteTransition(label = "skeleton").animateFloat(
-        0.45f,
-        1f,
-        infiniteRepeatable(tween(850, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "pulse",
-    )
-    Box(modifier.fillMaxWidth().height(height).graphicsLayer { alpha = pulse }.restingGlass(CardShape))
 }
 
 /** Tells people when a screen runs on sample data. */

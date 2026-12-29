@@ -30,7 +30,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.fitstore.app.core.designsystem.bleed
 import com.fitstore.app.core.designsystem.ChipRow
 import com.fitstore.app.core.designsystem.Fit
 import com.fitstore.app.core.designsystem.FitIcons
@@ -41,13 +40,14 @@ import com.fitstore.app.core.designsystem.GlassField
 import com.fitstore.app.core.designsystem.GlassIconButton
 import com.fitstore.app.core.designsystem.GlassSheet
 import com.fitstore.app.core.designsystem.ListRow
+import com.fitstore.app.core.designsystem.Loading
 import com.fitstore.app.core.designsystem.MessageState
 import com.fitstore.app.core.designsystem.Pillar
 import com.fitstore.app.core.designsystem.ProductArt
 import com.fitstore.app.core.designsystem.SectionHeader
-import com.fitstore.app.core.designsystem.Skeleton
 import com.fitstore.app.core.designsystem.Space
 import com.fitstore.app.core.designsystem.Tag
+import com.fitstore.app.core.designsystem.bleed
 import com.fitstore.app.core.domain.Suggestion
 import com.fitstore.app.core.domain.rupees
 import com.fitstore.app.core.model.Category
@@ -93,7 +93,7 @@ fun StoreScreen(go: Navigator, vm: StoreViewModel = hiltViewModel()) {
             return@FitScreen
         }
         if (s.loading) {
-            items(3) { Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) { repeat(2) { Skeleton(Modifier.weight(1f), 210.dp) } } }
+            item { Loading("Opening the store") }
             return@FitScreen
         }
         if (browsing && s.picks.isNotEmpty()) {

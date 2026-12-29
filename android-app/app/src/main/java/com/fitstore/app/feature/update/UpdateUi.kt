@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -33,6 +34,7 @@ import com.fitstore.app.core.designsystem.GlassChip
 import com.fitstore.app.core.designsystem.GlassSheet
 import com.fitstore.app.core.designsystem.IconBadge
 import com.fitstore.app.core.designsystem.ListRow
+import com.fitstore.app.core.designsystem.LoadingDots
 import com.fitstore.app.core.designsystem.ProgressLine
 import com.fitstore.app.core.designsystem.Space
 import com.fitstore.app.core.domain.Releases
@@ -63,7 +65,7 @@ fun UpdateCard(s: UpdateState, onOpen: () -> Unit) {
                 else -> "See what's new and update"
             },
             leading = { IconBadge(FitIcons.Download, Fit.accent) },
-            trailing = { Chevron() },
+            trailing = { if (s.step == UpdateStep.Downloading) LoadingDots(size = 32.dp) else Chevron() },
         )
     }
 }
@@ -82,7 +84,7 @@ fun VersionCard(s: UpdateState, current: String, onCheck: () -> Unit, onOpen: ()
                 else -> "Looks for new versions on GitHub when you open the app"
             },
             leading = { IconBadge(FitIcons.Download, Fit.accent, size = 40.dp) },
-            trailing = { if (s.update != null) GlassChip("Update", true, onOpen) else GlassChip("Check", false, onCheck) },
+            trailing = { if (s.step == UpdateStep.Checking) LoadingDots(size = 32.dp) else if (s.update != null) GlassChip("Update", true, onOpen) else GlassChip("Check", false, onCheck) },
         )
     }
 }
@@ -109,6 +111,7 @@ fun BoxScope.UpdateSheet(visible: Boolean, s: UpdateState, onDownload: () -> Uni
         s.problem?.let { Text(it, style = Fit.type.bodyMedium, color = Fit.colors.danger) }
         when (s.step) {
             UpdateStep.Downloading -> {
+                LoadingDots(Modifier.align(Alignment.CenterHorizontally).padding(vertical = Space.s))
                 Text("Downloading, ${(s.progress * 100).toInt()}%", style = Fit.type.titleSmall, color = Fit.colors.text)
                 ProgressLine(s.progress)
                 Text("You can close this and keep using the app.", style = Fit.type.bodySmall, color = Fit.colors.textMuted)

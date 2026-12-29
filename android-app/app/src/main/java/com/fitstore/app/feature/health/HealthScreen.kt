@@ -49,10 +49,10 @@ import com.fitstore.app.core.designsystem.GlassSheet
 import com.fitstore.app.core.designsystem.IconBadge
 import com.fitstore.app.core.designsystem.LineChart
 import com.fitstore.app.core.designsystem.ListRow
+import com.fitstore.app.core.designsystem.LoadingDots
 import com.fitstore.app.core.designsystem.Pillar
 import com.fitstore.app.core.designsystem.ProgressLine
 import com.fitstore.app.core.designsystem.SectionHeader
-import com.fitstore.app.core.designsystem.Skeleton
 import com.fitstore.app.core.designsystem.Space
 import com.fitstore.app.core.designsystem.Stat
 import com.fitstore.app.core.designsystem.StatRow
@@ -185,9 +185,8 @@ fun HealthScreen(go: Navigator, vm: HealthViewModel = hiltViewModel()) {
                 }
             }
             is WearableState.Scanning -> {
-                item(key = "scan") { GlassCard { ListRow("Looking for devices", detail = "Wear it, keep it close and turn on heart rate broadcast", leading = { IconBadge(FitIcons.Bluetooth, Fit.accent) }) } }
+                item(key = "scan") { GlassCard { ListRow("Looking for devices", detail = "Wear it, keep it close and turn on heart rate broadcast", leading = { IconBadge(FitIcons.Bluetooth, Fit.accent) }, trailing = { LoadingDots(size = 36.dp) }) } }
                 devices(s.devices, vm.watch::connect)
-                if (s.devices.isEmpty()) item(key = "wait") { Skeleton(height = 76.dp) }
             }
             is WearableState.Found -> {
                 if (s.devices.isEmpty()) {
@@ -206,7 +205,7 @@ fun HealthScreen(go: Navigator, vm: HealthViewModel = hiltViewModel()) {
             }
             is WearableState.Connecting -> item(key = "connecting") {
                 GlassCard {
-                    ListRow(if (s.again) "Lost ${s.device.name}" else "Connecting to ${s.device.name}", detail = if (s.again) "It connects again when it is back in reach" else "Keep it close to your phone", leading = { IconBadge(FitIcons.Bluetooth, Fit.accent) })
+                    ListRow(if (s.again) "Lost ${s.device.name}" else "Connecting to ${s.device.name}", detail = if (s.again) "It connects again when it is back in reach" else "Keep it close to your phone", leading = { IconBadge(FitIcons.Bluetooth, Fit.accent) }, trailing = { LoadingDots(size = 36.dp) })
                     GlassButton("Cancel", vm.watch::disconnect, Modifier.fillMaxWidth(), ButtonKind.Glass)
                 }
             }

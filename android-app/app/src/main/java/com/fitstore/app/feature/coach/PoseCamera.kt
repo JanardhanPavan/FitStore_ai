@@ -12,16 +12,23 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Observer
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.fitstore.app.core.designsystem.Loading
 import com.fitstore.app.core.domain.BodyGate
 import com.fitstore.app.core.domain.Joint
 import com.fitstore.app.core.domain.JointPoint
@@ -134,7 +141,17 @@ fun PoseCamera(front: Boolean, onPose: (PoseFrame?, Long) -> Unit, onError: () -
             worker.shutdown()
         }
     }
-    AndroidView({ view }, modifier)
+    // The picture takes a moment to start, and again after switching cameras.
+    var streaming by remember { mutableStateOf(false) }
+    DisposableEffect(owner) {
+        val watch = Observer<PreviewView.StreamState> { streaming = it == PreviewView.StreamState.STREAMING }
+        view.previewStreamState.observe(owner, watch)
+        onDispose { view.previewStreamState.removeObserver(watch) }
+    }
+    Box(modifier) {
+        AndroidView({ view }, Modifier.fillMaxSize())
+        if (!streaming) Loading("Starting the camera", Modifier.align(Alignment.Center))
+    }
 }
 
 @OptIn(ExperimentalGetImage::class)
