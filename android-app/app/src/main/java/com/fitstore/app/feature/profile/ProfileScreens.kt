@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -29,6 +30,7 @@ import com.fitstore.app.core.data.AccountRepository
 import com.fitstore.app.core.data.Settings
 import com.fitstore.app.core.data.SettingsRepository
 import com.fitstore.app.core.data.ThemeChoice
+import com.fitstore.app.core.designsystem.BodyFigure
 import com.fitstore.app.core.designsystem.ButtonKind
 import com.fitstore.app.core.designsystem.Chevron
 import com.fitstore.app.core.designsystem.Fit
@@ -44,6 +46,7 @@ import com.fitstore.app.core.designsystem.GlassTier
 import com.fitstore.app.core.designsystem.IconBadge
 import com.fitstore.app.core.designsystem.ListRow
 import com.fitstore.app.core.designsystem.LocalGlassTier
+import com.fitstore.app.core.designsystem.LocalPhysique
 import com.fitstore.app.core.designsystem.Pillar
 import com.fitstore.app.core.designsystem.SectionHeader
 import com.fitstore.app.core.designsystem.Space
@@ -124,6 +127,18 @@ fun ProfileScreen(go: Navigator, vm: ProfileViewModel = hiltViewModel()) {
                 StatRow {
                     Stat("${t.moveCalories}", "Move", Modifier.weight(1f), unit = "kcal")
                     Stat("${t.waterMl / 1000f}", "Water", Modifier.weight(1f), unit = "L")
+                }
+            }
+        }
+        item {
+            GlassCard(onClick = { go.to(Routes.BODY) }) {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BodyFigure(LocalPhysique.current, "Your figure", Modifier.height(112.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("My body", style = Fit.type.titleLarge, color = Fit.colors.text)
+                        Text("See yourself in shape, and more muscular with every workout", style = Fit.type.bodyMedium, color = Fit.colors.textMuted)
+                    }
+                    Chevron()
                 }
             }
         }

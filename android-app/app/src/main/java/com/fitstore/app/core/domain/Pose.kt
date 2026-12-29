@@ -70,7 +70,7 @@ object Motions {
     }
 
     private val standing = side(.50f to .14f, .50f to .27f, .50f to .41f, .51f to .54f, .50f to .53f, .50f to .72f, .49f to .91f)
-    private val plank = side(.17f to .55f, .27f to .59f, .27f to .74f, .38f to .75f, .54f to .64f, .70f to .69f, .86f to .74f)
+    private val plank = side(.17f to .55f, .27f to .59f, .27f to .74f, .155f to .755f, .54f to .64f, .70f to .69f, .86f to .74f)
 
     private val keyPoses: Map<Motion, Pair<PoseFrame, PoseFrame>> = mapOf(
         Motion.Squat to (
@@ -89,10 +89,14 @@ object Motions {
             side(.50f to .14f, .50f to .27f, .49f to .42f, .53f to .56f, .50f to .53f, .50f to .72f, .49f to .91f) to
                 side(.50f to .14f, .50f to .27f, .49f to .42f, .59f to .31f, .50f to .53f, .50f to .72f, .49f to .91f)
             ),
-        Motion.Plank to (plank to side(.17f to .545f, .27f to .585f, .27f to .74f, .38f to .75f, .54f to .635f, .70f to .687f, .86f to .74f)),
+        Motion.Plank to (plank to side(.17f to .545f, .27f to .585f, .27f to .74f, .155f to .755f, .54f to .635f, .70f to .687f, .86f to .74f)),
         Motion.Press to (
             side(.50f to .14f, .50f to .27f, .55f to .39f, .57f to .25f, .50f to .53f, .50f to .72f, .49f to .91f) to
                 side(.50f to .17f, .50f to .29f, .53f to .16f, .52f to .03f, .50f to .54f, .50f to .72f, .49f to .91f)
+            ),
+        Motion.FloorPress to (
+            side(.12f to .82f, .24f to .825f, .32f to .875f, .32f to .72f, .48f to .835f, .64f to .66f, .68f to .88f) to
+                side(.12f to .82f, .24f to .825f, .245f to .685f, .25f to .545f, .48f to .835f, .64f to .66f, .68f to .88f)
             ),
         Motion.Row to (
             side(.70f to .33f, .62f to .40f, .63f to .54f, .63f to .67f, .40f to .54f, .51f to .71f, .46f to .91f) to

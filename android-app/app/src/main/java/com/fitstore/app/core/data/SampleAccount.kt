@@ -59,7 +59,7 @@ class LocalSettingsRepository @Inject constructor(@ApplicationContext context: C
 
 /** Accepts any valid-looking login until the backend is connected. The password is never stored. */
 @Singleton
-class SampleAccountRepository @Inject constructor(@ApplicationContext context: Context) : AccountRepository {
+class SampleAccountRepository @Inject constructor(@ApplicationContext context: Context, private val body: BodyRepository) : AccountRepository {
     private val prefs = context.getSharedPreferences("account", Context.MODE_PRIVATE)
 
     override val step = MutableStateFlow(prefs.enum("step", AuthStep.SignedOut))
@@ -73,8 +73,17 @@ class SampleAccountRepository @Inject constructor(@ApplicationContext context: C
             prefs.getInt("height", 172),
             prefs.getInt("days", 4),
             prefs.getBoolean("heightInFeet", true),
+            prefs.getInt("target", 0).takeIf { it > 0 },
+            prefs.getInt("start", 0).takeIf { it > 0 },
         ),
     )
+
+    init {
+        // Accounts made before targets existed start with the suggested one.
+        if (step.value == AuthStep.Ready && profile.value.targetKg == null) startWithTarget()
+    }
+
+    private fun startWithTarget() = saveProfile(profile.value.let { it.copy(targetKg = it.goalKg, startKg = it.weightKg) })
 
     override suspend fun signIn(email: String, password: String): Result<Unit> {
         delay(700)
@@ -102,13 +111,20 @@ class SampleAccountRepository @Inject constructor(@ApplicationContext context: C
             putInt("height", profile.heightCm)
             putInt("days", profile.trainingDays)
             putBoolean("heightInFeet", profile.heightInFeet)
+            putInt("target", profile.targetKg ?: 0)
+            putInt("start", profile.startKg ?: 0)
         }
     }
 
-    override fun finishSetup() = setStep(AuthStep.Ready)
+    override fun finishSetup() {
+        // Whatever target was on screen is the one they start with.
+        startWithTarget()
+        setStep(AuthStep.Ready)
+    }
 
     override fun signOut() {
         prefs.edit { clear() }
+        body.clear()
         profile.value = Profile()
         step.value = AuthStep.SignedOut
     }

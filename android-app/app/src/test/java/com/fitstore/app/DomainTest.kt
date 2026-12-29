@@ -1,5 +1,8 @@
 package com.fitstore.app
 
+import com.fitstore.app.core.model.Motion
+import com.fitstore.app.core.domain.Motions
+import com.fitstore.app.core.domain.Joint
 import com.fitstore.app.core.data.SampleProducts
 import com.fitstore.app.core.designsystem.GlassQuality
 import com.fitstore.app.core.designsystem.GlassTier
@@ -121,5 +124,16 @@ class DomainTest {
         val r = report((1L..4L).map { food(it, 130f, 2400) } + food(0, 5f, 100))
         assertEquals(130, r.avgProtein)
         assertTrue(r.suggestions.isEmpty())
+    }
+
+    @Test
+    fun `plank forearms reach past the shoulders towards the head`() {
+        for (t in listOf(0f, 1f)) {
+            val p = Motions.frame(Motion.Plank, t)
+            val elbow = p[Joint.ElbowL]!!
+            val wrist = p[Joint.WristL]!!
+            assertTrue(p[Joint.Head]!!.x < p[Joint.ShoulderL]!!.x && wrist.x < elbow.x - 0.08f)
+            assertEquals(elbow.y, wrist.y, 0.03f)
+        }
     }
 }

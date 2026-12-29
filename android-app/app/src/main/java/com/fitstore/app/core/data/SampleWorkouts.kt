@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
 @Singleton
-class SampleWorkoutRepository @Inject constructor(private val account: AccountRepository) : WorkoutRepository {
+class SampleWorkoutRepository @Inject constructor(private val account: AccountRepository, private val body: BodyRepository) : WorkoutRepository {
     private val ids = AtomicLong(100)
     override val exercises = SampleExercises
     override val plans = SamplePlans
@@ -59,6 +59,7 @@ class SampleWorkoutRepository @Inject constructor(private val account: AccountRe
         if (current.setsDone == 0) return null
         val done = current.copy(seconds = Duration.between(current.startedAt, LocalDateTime.now()).seconds.toInt().coerceAtLeast(1))
         history.update { listOf(done) + it }
+        body.trained(done)
         return done
     }
 
@@ -74,5 +75,6 @@ class SampleWorkoutRepository @Inject constructor(private val account: AccountRe
             listOf(SessionExercise(exercise, listOf(SetEntry(reps, 0f, true)))), account.profile.value.weightKg,
         )
         history.update { listOf(session) + it }
+        body.trained(session)
     }
 }

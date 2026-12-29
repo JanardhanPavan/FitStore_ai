@@ -36,6 +36,8 @@ import com.fitstore.app.core.designsystem.LocalPillar
 import com.fitstore.app.core.designsystem.OverlayState
 import com.fitstore.app.core.designsystem.Pillar
 import com.fitstore.app.core.designsystem.TabItem
+import com.fitstore.app.feature.body.BodyScreen
+import com.fitstore.app.feature.body.TransformationScreen
 import com.fitstore.app.feature.coach.CoachScreen
 import com.fitstore.app.feature.food.AddFoodScreen
 import com.fitstore.app.feature.food.FoodScanScreen
@@ -81,6 +83,8 @@ object Routes {
     const val REPORT = "report"
     const val PROFILE = "profile"
     const val SETTINGS = "settings"
+    const val BODY = "body"
+    const val BODY_CHANGE = "body-change"
     fun product(id: Long) = "product/$id"
     fun order(id: String) = "order/$id"
     fun exercise(id: String) = "exercise/$id"
@@ -209,4 +213,6 @@ private fun NavGraphBuilder.graph(go: Navigator) {
     composable(Routes.REPORT) { ReportScreen(go) }
     composable(Routes.PROFILE) { ProfileScreen(go) }
     composable(Routes.SETTINGS) { SettingsScreen(go) }
+    composable(Routes.BODY) { BodyScreen(go) }
+    composable(Routes.BODY_CHANGE) { TransformationScreen(go) }
 }

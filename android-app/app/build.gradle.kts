@@ -15,8 +15,8 @@ android {
         applicationId = "com.fitstore.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 4
-        versionName = "0.1.1"
+        versionCode = 10
+        versionName = "0.1.2"
         // `gradlew assembleDebug -PphoneApk` leaves out emulator code, for a smaller file to send to a phone.
         if (providers.gradleProperty("phoneApk").isPresent) ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
@@ -69,6 +69,7 @@ dependencies {
     implementation(libs.camera.lifecycle)
     implementation(libs.camera.view)
     implementation(libs.mlkit.pose)
+    implementation(libs.litert)
 
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.junit)

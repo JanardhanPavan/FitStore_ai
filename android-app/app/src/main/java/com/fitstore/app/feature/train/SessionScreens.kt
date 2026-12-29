@@ -140,7 +140,7 @@ fun SessionScreen(go: Navigator, vm: SessionViewModel = hiltViewModel()) {
                         Text(current.exercise.steps[1], style = Fit.type.bodyMedium, color = Fit.colors.textMuted)
                         if (current.exercise.coached) GlassButton("Coach me", { go.to(Routes.coach(current.exercise.id)) }, kind = ButtonKind.Glass, icon = FitIcons.Camera)
                     }
-                    PoseFigure(current.exercise.motion, current.exercise.name, Modifier.size(136.dp))
+                    PoseFigure(current.exercise, Modifier.size(136.dp))
                 }
             }
         }
@@ -243,7 +243,7 @@ fun SessionReportScreen(go: Navigator, vm: SessionReportViewModel = hiltViewMode
                     ListRow(
                         e.exercise.name,
                         detail = if (done.isEmpty()) "Skipped" else done.joinToString(", ") { if (e.exercise.timed) "${it.reps} s" else if (it.weightKg > 0) "${it.reps} x ${kg(it.weightKg)} kg" else "${it.reps}" },
-                        leading = { PoseFigure(e.exercise.motion, e.exercise.name, Modifier.size(48.dp), moving = false) },
+                        leading = { PoseFigure(e.exercise, Modifier.size(48.dp), moving = false) },
                     )
                 }
             }

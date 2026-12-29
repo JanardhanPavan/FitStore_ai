@@ -11,6 +11,7 @@ navigation = "2.10.2"
 hiltAndroidx = "1.4.0"
 camerax = "1.7.0"
 mlkitPose = "18.0.0-beta5"
+litert = "1.4.2"
 coroutines = "1.11.0"
 backdrop = "2.0.2"
 junit = "4.13.2"
@@ -37,6 +38,7 @@ hilt-compiler = { module = "com.google.dagger:hilt-android-compiler", version.re
 camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
 camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
 camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
+litert = { module = "com.google.ai.edge.litert:litert", version.ref = "litert" }
 mlkit-pose = { module = "com.google.mlkit:pose-detection", version.ref = "mlkitPose" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }

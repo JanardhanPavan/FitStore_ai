@@ -3,6 +3,7 @@ package com.fitstore.app.core.model
 import androidx.compose.runtime.Immutable
 import java.time.LocalDate
 import java.time.LocalDateTime
+import kotlin.math.ceil
 
 // People ------------------------------------------------------------------------------------------
 
@@ -26,10 +27,38 @@ data class Profile(
     val trainingDays: Int = 4,
     /** How height is shown. It is always kept in centimetres. */
     val heightInFeet: Boolean = true,
+    /** The weight they chose to aim for. Until they choose, [goalKg] suggests one. */
+    val targetKg: Int? = null,
+    /** Their weight when the target was set, so progress has a beginning. */
+    val startKg: Int? = null,
 ) {
     val initials: String
         get() = name.trim().split(" ").filter { it.isNotEmpty() }.take(2).joinToString("") { it.first().uppercase() }.ifEmpty { "FS" }
     val firstName: String get() = name.trim().substringBefore(" ")
+    /** No target goes below a healthy weight for the height (BMI 18.5). */
+    val lowestTargetKg: Int get() = ceil(18.5f * heightCm * heightCm / 10_000).toInt().coerceAtLeast(35)
+    val goalKg: Int
+        get() {
+            // Far above a healthy weight, a tenth less is a first step that can be reached.
+            val highest = maxOf((24.9f * heightCm * heightCm / 10_000).toInt(), weightKg * 9 / 10, lowestTargetKg)
+            val wish = when (goal) {
+                Goal.BuildMuscle -> weightKg + 4
+                Goal.LoseFat -> weightKg - 4
+                Goal.GetFitter, Goal.StayActive -> weightKg
+            }
+            return targetKg?.coerceAtLeast(lowestTargetKg) ?: wish.coerceIn(lowestTargetKg, highest)
+        }
+
+    /** How much of the way from [startKg] to [goalKg] is done, 0 to 1. */
+    val weightProgress: Float
+        get() {
+            val start = startKg ?: weightKg
+            if (weightKg == goalKg) return 1f
+            return if (start == goalKg) 0f else ((start - weightKg) / (start - goalKg).toFloat()).coerceIn(0f, 1f)
+        }
+
+    /** Weeks to the target at half a kilo down, or a quarter up, each week. */
+    val weeksToGoal: Int get() = if (weightKg > goalKg) (weightKg - goalKg) * 2 else (goalKg - weightKg) * 4
     val targets: Targets get() = Targets.forProfile(this)
 }
 
@@ -141,7 +170,7 @@ enum class Muscle(val label: String) { Chest("Chest"), Back("Back"), Legs("Legs"
 
 enum class Equipment(val label: String) { None("No equipment"), Dumbbells("Dumbbells"), Barbell("Barbell"), Bands("Bands"), Bar("Pull-up bar") }
 
-enum class Motion { Squat, PushUp, Lunge, Curl, Plank, Press, Row, Deadlift, PullUp, Bridge, Raise }
+enum class Motion { Squat, PushUp, Lunge, Curl, Plank, Press, FloorPress, Row, Deadlift, PullUp, Bridge, Raise }
 
 @Immutable
 data class Exercise(

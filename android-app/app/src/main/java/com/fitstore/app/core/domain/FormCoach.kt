@@ -10,7 +10,7 @@ data class CoachReading(
     val holdSeconds: Int = 0,
     /** 0 at the start position, 1 at full depth. */
     val depth: Float = 0f,
-    val cue: String = "Step back until your whole body fits",
+    val cue: String = "Step into view so I can see your whole body",
     val good: Boolean = false,
     val lastScore: Int? = null,
     val scores: List<Int> = emptyList(),
@@ -60,7 +60,7 @@ class FormCoach(private val motion: Motion) {
         val delta = if (lastTime < 0) 0L else (timeMs - lastTime).coerceIn(0, 500)
         lastTime = timeMs
         reading = when {
-            pose == null -> reading.copy(phase = CoachPhase.FindingYou, cue = "Step back until your whole body fits", good = false, flagged = emptySet())
+            pose == null -> reading.copy(phase = CoachPhase.FindingYou, cue = if (raw.joints.isEmpty()) "Step into view so I can see your whole body" else "Step back until your whole body fits", good = false, flagged = emptySet())
             spec == null -> hold(pose, delta)
             else -> rep(pose, spec, timeMs)
         }

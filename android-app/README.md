@@ -18,7 +18,8 @@ The first sync downloads the Android 37.2 SDK and the libraries, so it takes a f
 
 | Part | Now |
 | --- | --- |
-| Form coach | Real. Reads the camera on the phone, counts reps and checks form. A demo mode works without a camera. |
+| Form coach | Real. Reads the camera on the phone, counts reps and checks form. It only tracks once a real person is in view, not a hand or a chair. A demo mode works without a camera. |
+| Body figure | Made from height, weight and target weight. It is always in good shape and builds up with finished sets. It is a goal, not a measurement. |
 | Workout, food, cart and report logic | Real, kept in memory. It resets when the app is closed. |
 | Products, orders, courier, payments | Sample data. Nothing is charged. |
 | Runs, friends, map | Simulated run on a drawn map. No GPS yet. |
@@ -52,7 +53,7 @@ The app looks for it when it is opened, at most every half hour. The release not
 
 The update check asks GitHub for the public release list. It sends no profile or fitness data.
 
-Camera pictures are read on the phone and are never saved or uploaded. The pose library is Google ML Kit, which can send Google usage statistics such as speed and errors, but not pictures.
+Camera pictures are read on the phone and are never saved or uploaded. People are found by a small network inside the app (EfficientDet-Lite0 on LiteRT). The pose library is Google ML Kit, which can send Google usage statistics such as speed and errors, but not pictures.
 
 ## Next
 

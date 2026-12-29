@@ -24,12 +24,19 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
+import com.fitstore.app.core.data.LocalBodyRepository
+import com.fitstore.app.core.data.SamplePlans
 import com.fitstore.app.core.data.ThemeChoice
+import com.fitstore.app.core.model.SessionExercise
+import com.fitstore.app.core.model.SetEntry
+import com.fitstore.app.core.model.WorkoutSession
 import com.github.takahirom.roborazzi.captureRoboImage
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import java.time.Duration
+import java.time.LocalDate
+import java.time.LocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -102,6 +109,9 @@ class AppWalkTest {
         tap("Create account")
         see("Start with this plan")
         snap("03-plan")
+        rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("How do you eat?"))
+        see("Your goal body at 73 kg")
+        snap("03b-goal-body")
         tap("Start with this plan")
         see("Next workout")
     }
@@ -120,7 +130,7 @@ class AppWalkTest {
         page.performScrollToNode(hasText("Training days"))
         see("70 kg")
         see("5 ft 8 in")
-        for (what in listOf("Weight", "Height", "Training days")) rule.onAllNodes(hasContentDescription(what)).assertCountEquals(0)
+        for (what in listOf("Weight", "Height", "Target weight", "Training days")) rule.onAllNodes(hasContentDescription(what)).assertCountEquals(0)
         snap("36-body")
 
         fun swipe(what: String) {
@@ -243,6 +253,59 @@ class AppWalkTest {
         snap("10-library")
         tap("Goblet squat")
         snap("11-exercise")
+    }
+
+    @Test
+    fun myBody() {
+        tap("Train")
+        tap("My body")
+        see(hasText("made from your height and weight", substring = true))
+        see(hasText("3 kg to go", substring = true))
+        see(hasText("Finish a workout", substring = true))
+        snap("43-body-start")
+        back()
+        tap("Push day")
+        tap("Start push day")
+        for (set in 1..4) tap("Mark set $set done")
+        tap("Finish")
+        tap("Finish and see report")
+        tap("Done")
+        tap("My body")
+        see("4 sets")
+
+        // Ten weeks of training, as they would be read back after a restart.
+        val today = LocalDate.now()
+        val session = WorkoutSession(900, "Push day", LocalDateTime.now(), 60, SamplePlans[1].exercises.map { p -> SessionExercise(p.exercise, List(p.sets) { SetEntry(p.reps, p.weightKg, true) }) }, 70)
+        for (day in 0L..69L step 2) rule.activity.body.trained(session.copy(startedAt = today.minusDays(day).atTime(8, 0)))
+        assertEquals(rule.activity.body.record.value, LocalBodyRepository(rule.activity).record.value)
+        snap("44-body-progress")
+        rule.onAllNodes(hasText("Scan", substring = true, ignoreCase = true)).assertCountEquals(0)
+        tap("Watch my transformation")
+        see("The body you are training for")
+        snap("45-transformation")
+        tap("Let's go")
+        see("Watch my transformation")
+    }
+
+    @Test
+    fun targetWeight() {
+        tap("Profile")
+        see("Daily targets")
+        rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Training days"))
+        see("73 kg")
+        tap("Edit target weight")
+        val ruler = rule.onNodeWithContentDescription("Target weight")
+        // The ruler does not go below a healthy weight.
+        ruler.performSemanticsAction(SemanticsActions.SetProgress) { it(30f) }
+        see("55 kg")
+        ruler.performSemanticsAction(SemanticsActions.SetProgress) { it(78f) }
+        snap("46-target")
+        tap("Confirm target weight")
+        see("78 kg")
+        back()
+        tap("Train")
+        tap("My body")
+        see(hasText("8 kg to go", substring = true))
     }
 
     @Test

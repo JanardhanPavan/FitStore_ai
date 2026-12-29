@@ -67,7 +67,9 @@ import com.fitstore.app.core.designsystem.GlassIconButton
 import com.fitstore.app.core.designsystem.GlassStage
 import com.fitstore.app.core.designsystem.IconBadge
 import com.fitstore.app.core.designsystem.LocalFitColors
+import com.fitstore.app.core.designsystem.LocalPhysique
 import com.fitstore.app.core.designsystem.ListRow
+import com.fitstore.app.core.designsystem.MuscleKey
 import com.fitstore.app.core.designsystem.PillShape
 import com.fitstore.app.core.designsystem.Pillar
 import com.fitstore.app.core.designsystem.PoseFigure
@@ -111,7 +113,7 @@ private fun CoachIntro(go: Navigator, vm: CoachViewModel, s: CoachState) {
         },
     ) {
         item { Text(vm.exercise.name, style = Fit.type.headlineLarge, color = Fit.colors.text) }
-        item { GlassCard { PoseFigure(vm.exercise.motion, vm.exercise.name, Modifier.align(Alignment.CenterHorizontally).size(240.dp)) } }
+        item { GlassCard { PoseFigure(vm.exercise, Modifier.align(Alignment.CenterHorizontally).size(240.dp)); MuscleKey(vm.exercise) } }
         s.problem?.let { item { GlassCard(tint = Fit.colors.danger.copy(alpha = 0.12f)) { Text(it, style = Fit.type.bodyMedium, color = Fit.colors.text) } } }
         item { SectionHeader("Set up your phone") }
         item {
@@ -144,12 +146,13 @@ private fun CoachLive(vm: CoachViewModel, s: CoachState) {
             val measurer = rememberTextMeasurer()
             val degrees = Fit.type.titleLarge.copy(color = Color.White)
             val demo = s.mode == CoachMode.Demo
+            val physique = LocalPhysique.current
             Canvas(Modifier.fillMaxSize().semantics { contentDescription = if (demo) "Demo figure with tracked joints" else "Your tracked joints" }) {
                 val side = size.minDimension * 1.08f
                 val area = if (demo) Rect(Offset((size.width - side) / 2, (size.height - side) / 2 - size.height * 0.115f), Size(side, side)) else Rect(Offset.Zero, size)
                 if (demo) drawRoom()
                 s.pose?.let { pose ->
-                    if (demo) drawMannequin(pose, vm.exercise.motion, c.ember, dark = true, area.topLeft, side)
+                    if (demo) drawMannequin(pose, vm.exercise, physique, c.ember, dark = true, area.topLeft, side)
                     drawSkeleton(
                         if (demo) pose.copy(joints = pose.joints.filterKeys { !it.name.endsWith("R") }) else pose,
                         line = c.ember, good = c.positive, warn = c.danger, flagged = r.flagged,

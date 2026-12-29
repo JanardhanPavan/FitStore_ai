@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,6 +27,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fitstore.app.core.designsystem.bleed
 import com.fitstore.app.core.designsystem.ChipRow
+import com.fitstore.app.core.designsystem.BodyFigure
 import com.fitstore.app.core.designsystem.ButtonKind
 import com.fitstore.app.core.designsystem.Chevron
 import com.fitstore.app.core.designsystem.Fit
@@ -41,6 +43,8 @@ import com.fitstore.app.core.designsystem.IconBadge
 import com.fitstore.app.core.designsystem.ListRow
 import com.fitstore.app.core.designsystem.MessageState
 import com.fitstore.app.core.designsystem.Pillar
+import com.fitstore.app.core.designsystem.LocalPhysique
+import com.fitstore.app.core.designsystem.MuscleKey
 import com.fitstore.app.core.designsystem.PoseFigure
 import com.fitstore.app.core.designsystem.SectionHeader
 import com.fitstore.app.core.designsystem.Space
@@ -75,7 +79,7 @@ fun TrainScreen(go: Navigator, vm: TrainViewModel = hiltViewModel()) {
             GlassSheet(open != null, shown.name, { open = null }) {
                 Text("${shown.focus}. About ${shown.minutes} minutes.", style = Fit.type.bodyMedium, color = Fit.colors.textMuted)
                 shown.exercises.forEach { p ->
-                    ListRow(p.exercise.name, detail = target(p), leading = { PoseFigure(p.exercise.motion, p.exercise.name, Modifier.size(52.dp), moving = false) })
+                    ListRow(p.exercise.name, detail = target(p), leading = { PoseFigure(p.exercise, Modifier.size(52.dp), moving = false) })
                 }
                 if (active != null) {
                     Text("${active?.name} is still in progress. Finish it before starting another.", style = Fit.type.bodySmall, color = Fit.colors.warning)
@@ -100,10 +104,22 @@ fun TrainScreen(go: Navigator, vm: TrainViewModel = hiltViewModel()) {
                         Text("Form coach", style = Fit.type.headlineMedium, color = Fit.colors.text)
                         Text("Prop up your phone. It counts reps and corrects your form out loud.", style = Fit.type.bodyMedium, color = Fit.colors.textMuted)
                     }
-                    PoseFigure(vm.coached.first().motion, "the form coach", Modifier.size(104.dp))
+                    PoseFigure(vm.coached.first(), Modifier.size(104.dp), name = "the form coach")
                 }
                 LazyRow(Modifier.bleed(18.dp), contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                     items(vm.coached, key = { it.id }) { e -> GlassChip(e.name, false, { go.to(Routes.coach(e.id)) }) }
+                }
+            }
+        }
+        item(key = "body") {
+            GlassCard(onClick = { go.to(Routes.BODY) }) {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BodyFigure(LocalPhysique.current, "Your figure", Modifier.height(112.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("My body", style = Fit.type.titleLarge, color = Fit.colors.text)
+                        Text("See yourself in shape, and more muscular with every workout", style = Fit.type.bodyMedium, color = Fit.colors.textMuted)
+                    }
+                    Chevron()
                 }
             }
         }
@@ -116,7 +132,7 @@ fun TrainScreen(go: Navigator, vm: TrainViewModel = hiltViewModel()) {
                         Text(p.focus, style = Fit.type.bodyMedium, color = Fit.colors.textMuted)
                         Text("${p.minutes} min, ${p.totalSets} sets", style = Fit.type.labelMedium, color = Fit.accent)
                     }
-                    PoseFigure(p.exercises.first().exercise.motion, p.name, Modifier.size(80.dp), moving = false)
+                    PoseFigure(p.exercises.first().exercise, Modifier.size(80.dp), moving = false, name = p.name)
                 }
             }
         }
@@ -158,7 +174,7 @@ fun LibraryScreen(go: Navigator, vm: LibraryViewModel = hiltViewModel()) {
             GlassCard(Modifier.animateItem(), onClick = { go.to(Routes.exercise(e.id)) }, padding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
                 ListRow(
                     e.name, detail = "${e.muscle.label}, ${e.equipment.label.replaceFirstChar { it.lowercase() }}",
-                    leading = { PoseFigure(e.motion, e.name, Modifier.size(60.dp), moving = false) },
+                    leading = { PoseFigure(e, Modifier.size(60.dp), moving = false) },
                     trailing = { if (e.coached) Tag("Form coach"); Chevron() },
                 )
             }
@@ -184,13 +200,7 @@ fun ExerciseScreen(go: Navigator, vm: ExerciseViewModel = hiltViewModel()) {
             item { MessageState(FitIcons.Dumbbell, "Exercise not found", "Pick another one from the library.", action = "Open the library", onAction = { go.replace(Routes.LIBRARY) }) }
             return@FitScreen
         }
-        item { GlassCard { PoseFigure(e.motion, e.name, Modifier.align(Alignment.CenterHorizontally).size(280.dp)) } }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                Tag(e.muscle.label)
-                e.also.forEach { Tag(it.label, color = Fit.colors.textMuted) }
-            }
-        }
+        item { GlassCard { PoseFigure(e, Modifier.align(Alignment.CenterHorizontally).size(280.dp)); MuscleKey(e) } }
         item { SectionHeader("How to do it") }
         items(e.steps.size) { i ->
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {

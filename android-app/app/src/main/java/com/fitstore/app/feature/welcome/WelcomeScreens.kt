@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fitstore.app.core.data.AuthStep
+import com.fitstore.app.core.data.SampleExercises
 import com.fitstore.app.core.data.SampleRoutes
 import com.fitstore.app.core.designsystem.ButtonKind
 import com.fitstore.app.core.designsystem.CardShape
@@ -71,14 +72,15 @@ import com.fitstore.app.core.designsystem.SampleNote
 import com.fitstore.app.core.designsystem.SectionHeader
 import com.fitstore.app.core.designsystem.Space
 import com.fitstore.app.core.designsystem.restingGlass
+import com.fitstore.app.core.domain.BodyProgress
 import com.fitstore.app.core.domain.cmOf
 import com.fitstore.app.core.domain.feetInches
 import com.fitstore.app.core.domain.inchesOf
 import com.fitstore.app.core.model.Diet
 import com.fitstore.app.core.model.Goal
-import com.fitstore.app.core.model.Motion
 import com.fitstore.app.core.model.ProductShape
 import com.fitstore.app.core.model.Profile
+import com.fitstore.app.feature.body.BothSides
 import kotlinx.coroutines.launch
 
 @Composable
@@ -151,7 +153,7 @@ private fun IntroScreen(onStart: () -> Unit, onSignIn: () -> Unit) {
 private fun IntroPicture(page: Int) {
     val shape = CardShape
     when (page) {
-        0 -> Box(Modifier.size(280.dp).restingGlass(shape), contentAlignment = Alignment.Center) { PoseFigure(Motion.Squat, "a squat", Modifier.size(260.dp)) }
+        0 -> Box(Modifier.size(280.dp).restingGlass(shape), contentAlignment = Alignment.Center) { PoseFigure(SampleExercises.first { it.id == "squat" }, Modifier.size(260.dp), name = "a squat") }
         1 -> Box(Modifier.size(280.dp).restingGlass(shape)) {
             MapCanvas(SampleRoutes[0].points, "A run route with two friends on it", done = 0.55f, markers = listOf(MapMarker(0.55f, Fit.accent, "ME", true), MapMarker(0.43f, Color(0xFFFFA36B), "AR"), MapMarker(0.66f, Color(0xFFA9D65C), "KS")))
         }
@@ -217,7 +219,7 @@ private fun SetupScreen(vm: WelcomeViewModel) {
         "Your plan",
         bottomAction = { GlassButton("Start with this plan", vm::finish, Modifier.weight(1f)) },
     ) {
-        item { Text("Hi ${p.firstName}. Four quick answers set your daily targets.", style = Fit.type.bodyLarge, color = Fit.colors.textMuted) }
+        item { Text("Hi ${p.firstName}. A few quick answers set your daily targets.", style = Fit.type.bodyLarge, color = Fit.colors.textMuted) }
         item { SectionHeader("What do you want most?") }
         items(Goal.entries.size) { i ->
             val goal = Goal.entries[i]
@@ -228,6 +230,12 @@ private fun SetupScreen(vm: WelcomeViewModel) {
         }
         item { SectionHeader("Your body") }
         item { BodyCard(p, vm::change, live = true) }
+        item {
+            GlassCard {
+                Text("Your goal body at ${p.goalKg} kg", style = Fit.type.titleLarge, color = Fit.colors.text)
+                BothSides(BodyProgress.goal(p))
+            }
+        }
         item { SectionHeader("How do you eat?") }
         item {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
@@ -275,6 +283,11 @@ fun BodyCard(p: Profile, onChange: (Profile) -> Unit, live: Boolean = false) {
                     RulerPicker(value, 130..221, "Height", { "$it centimetres" }, pick) { if (it % 5 == 0) "$it" else null }
                 }
             }
+        }
+        Hairline()
+        // Sign-up has no earlier weight to compare with. Later, a new target starts its progress from today.
+        Measure("Target weight", p.goalKg, { "$it kg" }, live, { onChange(p.copy(targetKg = it, startKg = p.weightKg)) }) { value, pick ->
+            key(p.lowestTargetKg) { RulerPicker(value, p.lowestTargetKg..200, "Target weight", { "$it kilograms" }, pick) { if (it % 5 == 0) "$it" else null } }
         }
         Hairline()
         Measure("Training days", p.trainingDays, { if (it == 1) "1 day a week" else "$it days a week" }, live, { onChange(p.copy(trainingDays = it)) }) { value, pick ->

@@ -260,7 +260,7 @@ private fun PlanCard(s: HomeState, go: Navigator, onStart: () -> Unit) {
                         style = Fit.type.bodyMedium, color = Fit.colors.textMuted,
                     )
                 }
-                PoseFigure((active?.exercises?.first()?.exercise ?: s.plan.exercises.first().exercise).motion, "the first exercise", Modifier.size(92.dp))
+                PoseFigure(active?.exercises?.first()?.exercise ?: s.plan.exercises.first().exercise, Modifier.size(92.dp), name = "the first exercise")
             }
             GlassButton(
                 if (active != null) "Continue workout" else "Start workout",

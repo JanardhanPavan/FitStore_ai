@@ -1,7 +1,9 @@
 package com.fitstore.app.feature.coach
 
+import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ExperimentalGetImage
@@ -20,8 +22,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.fitstore.app.core.domain.BodyGate
 import com.fitstore.app.core.domain.Joint
 import com.fitstore.app.core.domain.JointPoint
+import com.fitstore.app.core.domain.PersonBox
 import com.fitstore.app.core.domain.PoseFrame
 import com.google.android.gms.tasks.Task
 import com.google.mlkit.vision.common.InputImage
@@ -30,6 +34,7 @@ import com.google.mlkit.vision.pose.PoseDetection
 import com.google.mlkit.vision.pose.PoseLandmark
 import com.google.mlkit.vision.pose.defaults.PoseDetectorOptions
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicReference
 
 private val Landmarks = mapOf(
     PoseLandmark.NOSE to Joint.Head,
@@ -52,8 +57,11 @@ private fun Pose.toFrame(width: Int, height: Int): PoseFrame? {
     )
 }
 
+/** Time between two looks for people. The joints are read far more often. */
+private const val LOOK_EVERY_MS = 300L
+
 /**
- * Shows the camera and reports joint positions. Each picture is read on the phone and dropped at
+ * Shows the camera and reports joint positions, or null while no person is in view. Each picture is read on the phone and dropped at
  * once. Nothing is recorded or sent.
  */
 @Composable
@@ -76,9 +84,34 @@ fun PoseCamera(front: Boolean, onPose: (PoseFrame?, Long) -> Unit, onError: () -
         val detector = PoseDetection.getClient(PoseDetectorOptions.Builder().setDetectorMode(PoseDetectorOptions.STREAM_MODE).build())
         val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
         var active = true
+        val gate = BodyGate()
+        // These three are only touched on the worker thread.
+        var finder: PersonFinder? = null
+        var finderBroken = false
+        var lookedAt = Long.MIN_VALUE / 2
+        // Null means this phone can't run the check, and the gate then relies on the joints alone.
+        val people = AtomicReference<List<PersonBox>?>(emptyList())
+        fun look(picture: Bitmap, turn: Int) {
+            runCatching { (finder ?: PersonFinder(context).also { finder = it }).find(picture, turn) }
+                .onSuccess { people.set(it) }
+                .onFailure {
+                    Log.w("PoseCamera", "Person check is off", it)
+                    finderBroken = true
+                    people.set(null)
+                }
+        }
         analysis.setAnalyzer(worker) { proxy ->
             val takenAt = proxy.imageInfo.timestamp / 1_000_000
-            read(proxy, { image -> detector.process(image) }) { pose, w, h -> main.post { if (active) report(pose?.toFrame(w, h), takenAt) } }
+            val turn = proxy.imageInfo.rotationDegrees
+            // Copied first, because the picture is gone once the joints are read.
+            val copy = if (!finderBroken && takenAt - lookedAt >= LOOK_EVERY_MS) runCatching { proxy.toBitmap() }.getOrNull() else null
+            read(proxy, { image -> detector.process(image) }) { pose, w, h ->
+                main.post { if (active) report(gate.check(pose?.toFrame(w, h), people.get(), takenAt), takenAt) }
+            }
+            if (copy != null) {
+                lookedAt = takenAt
+                look(copy, turn)
+            }
         }
         val future = ProcessCameraProvider.getInstance(context)
         val preview = Preview.Builder().build().also { it.surfaceProvider = view.surfaceProvider }
@@ -97,6 +130,7 @@ fun PoseCamera(front: Boolean, onPose: (PoseFrame?, Long) -> Unit, onError: () -
             if (future.isDone) runCatching { future.get().unbind(preview, analysis) }
             analysis.clearAnalyzer()
             detector.close()
+            worker.execute { finder?.close() }
             worker.shutdown()
         }
     }

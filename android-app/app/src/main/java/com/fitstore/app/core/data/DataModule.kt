@@ -21,6 +21,7 @@ annotation class AppScope
 interface DataModule {
     @Binds fun settings(impl: LocalSettingsRepository): SettingsRepository
     @Binds fun account(impl: SampleAccountRepository): AccountRepository
+    @Binds fun body(impl: LocalBodyRepository): BodyRepository
     @Binds fun catalog(impl: SampleCatalogRepository): CatalogRepository
     @Binds fun cart(impl: SampleCartRepository): CartRepository
     @Binds fun orders(impl: SampleOrderRepository): OrderRepository

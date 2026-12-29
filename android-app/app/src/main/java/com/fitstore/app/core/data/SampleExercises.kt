@@ -25,7 +25,7 @@ val SampleExercises: List<Exercise> = listOf(
         "Lie on your back with your knees bent.", "Lift your hips until your body makes one straight line.", "Lower slowly without resting on the floor."),
     ex("pushup", "Push-up", Muscle.Chest, listOf(Muscle.Arms, Muscle.Core), Equipment.None, Motion.PushUp, 5f, true, false,
         "Set your hands under your shoulders with your body straight.", "Lower your chest until your elbows pass a right angle.", "Press the floor away and keep your hips in line."),
-    ex("floorpress", "Dumbbell floor press", Muscle.Chest, listOf(Muscle.Arms), Equipment.Dumbbells, Motion.Press, 5f, false, false,
+    ex("floorpress", "Dumbbell floor press", Muscle.Chest, listOf(Muscle.Arms), Equipment.Dumbbells, Motion.FloorPress, 5f, false, false,
         "Lie on the floor with a dumbbell in each hand.", "Lower until your upper arms touch the floor.", "Press up until your arms are straight."),
     ex("press", "Overhead press", Muscle.Shoulders, listOf(Muscle.Arms, Muscle.Core), Equipment.Dumbbells, Motion.Press, 5f, false, false,
         "Hold the dumbbells at shoulder height.", "Press straight up without leaning back.", "Lower with control to your shoulders."),
