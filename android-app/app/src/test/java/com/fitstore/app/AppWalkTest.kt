@@ -309,6 +309,42 @@ class AppWalkTest {
     }
 
     @Test
+    fun watchAndHealth() {
+        shadowOf(rule.activity.application).grantPermissions(android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.BLUETOOTH_CONNECT)
+        tap("Profile")
+        tap("Watch and health")
+        see(hasText("Many watch apps can share", substring = true))
+        snap("47-watch-start")
+        tap("Which watches work?")
+        see("Apple Watch")
+        snap("48-watch-guide")
+        tap("Got it")
+        tap("Find my device")
+        see(hasText("Looking for devices"))
+        pass(1_500)
+        see("Forerunner 265")
+        snap("34-devices")
+        rule.onAllNodes(hasText("Connect") and hasClickAction()).onFirst().performClick()
+        pass(40_000)
+        see("Connected, battery 82%")
+        (rule.activity.health as FakeHealth).share()
+        see("7,412")
+        snap("49-watch-connected")
+        rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Change what is shared"))
+        snap("50-health-connect")
+        back()
+        back()
+        see("7,412")
+        snap("51-home-health")
+        // The live heart rate shows in a workout.
+        tap("Train")
+        tap("Push day")
+        tap("Start push day")
+        see(hasText("bpm", substring = true))
+        snap("52-workout-heart")
+    }
+
+    @Test
     fun formCoach() {
         tap("Train")
         tap("Bodyweight squat")
@@ -409,10 +445,6 @@ class AppWalkTest {
         back()
         tap("Watch and health")
         snap("33-health")
-        tap("Find my device")
-        pass(2_500)
-        see("Connect")
-        snap("34-devices")
         back()
         tap("Weekly report")
         see("What stood out")

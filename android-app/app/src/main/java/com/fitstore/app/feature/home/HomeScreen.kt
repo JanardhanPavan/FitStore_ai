@@ -32,7 +32,7 @@ import com.fitstore.app.core.data.CatalogRepository
 import com.fitstore.app.core.data.FoodRepository
 import com.fitstore.app.core.data.OrderRepository
 import com.fitstore.app.core.data.RunRepository
-import com.fitstore.app.core.data.WearableRepository
+import com.fitstore.app.core.data.HealthRepository
 import com.fitstore.app.core.data.WorkoutRepository
 import com.fitstore.app.core.data.on
 import com.fitstore.app.core.designsystem.Bar
@@ -107,13 +107,13 @@ class HomeViewModel @Inject constructor(
     private val workouts: WorkoutRepository,
     runs: RunRepository,
     orders: OrderRepository,
-    wearables: WearableRepository,
+    health: HealthRepository,
     catalog: CatalogRepository,
 ) : ViewModel() {
     private val training = combine(workouts.history, workouts.active, runs.history) { h, a, r -> Triple(h, a, r) }
     private val products = flow { emit(emptyList<Product>()); emit(catalog.products()) }
 
-    val state: StateFlow<HomeState?> = combine(account.profile, combine(food.days, products, ::Pair), training, orders.orders, wearables.today) { profile, (days, list), (history, active, runList), allOrders, health ->
+    val state: StateFlow<HomeState?> = combine(account.profile, combine(food.days, products, ::Pair), training, orders.orders, health.today) { profile, (days, list), (history, active, runList), allOrders, health ->
         val today = LocalDate.now()
         val last = history.firstOrNull()?.name
         // Rotate: suggest the plan after the one done last.
@@ -169,11 +169,11 @@ fun HomeScreen(go: Navigator, vm: HomeViewModel = hiltViewModel(), updates: Upda
             Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
                 GlassCard(Modifier.weight(1f), onClick = { go.to(Routes.HEALTH) }) {
                     Icon(FitIcons.HeartPulse, null, Modifier.size(22.dp), tint = Fit.colors.danger)
-                    Stat("${s.health.restingHeartRate}", "Resting heart rate", unit = "bpm")
+                    Stat("${s.health.restingHeartRate ?: "--"}", "Resting heart rate", unit = "bpm")
                 }
                 GlassCard(Modifier.weight(1f), onClick = { go.to(Routes.HEALTH) }) {
                     Icon(FitIcons.Moon, null, Modifier.size(22.dp), tint = Fit.colors.iris)
-                    Stat("${s.health.sleepMinutes / 60}:${"%02d".format(s.health.sleepMinutes % 60)}", "Sleep last night", unit = "h")
+                    Stat(s.health.sleepMinutes?.let { "${it / 60}:${"%02d".format(it % 60)}" } ?: "--", "Sleep last night", unit = "h")
                 }
             }
         }
@@ -229,7 +229,7 @@ private fun TodayCard(s: HomeState, go: Navigator) {
             }
         }
         StatRow {
-            Stat(grouped(s.health.steps), "Steps", Modifier.weight(1f))
+            Stat(s.health.steps?.let(::grouped) ?: "--", "Steps", Modifier.weight(1f))
             Stat(grouped((t.calories - s.food.calories).coerceAtLeast(0)), "Calories left to eat", Modifier.weight(1.3f), unit = "kcal")
         }
     }

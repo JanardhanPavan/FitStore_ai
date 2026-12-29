@@ -43,6 +43,7 @@ val SampleFriends: List<Friend> = listOf(
 class SampleRunRepository @Inject constructor(
     @param:AppScope private val scope: CoroutineScope,
     private val account: AccountRepository,
+    private val wearables: WearableRepository,
 ) : RunRepository {
     private val ids = AtomicLong(100)
     private var ticker: Job? = null
@@ -80,7 +81,7 @@ class SampleRunRepository @Inject constructor(
     }
 
     override fun start(route: RunRoute, friends: List<Friend>, share: Boolean) {
-        live.value = LiveRun(RunPhase.Running, route, friends = friends, sharing = share && friends.isNotEmpty(), friendMeters = friends.associate { it.id to 0f }, heartRate = 96)
+        live.value = LiveRun(RunPhase.Running, route, friends = friends, sharing = share && friends.isNotEmpty(), friendMeters = friends.associate { it.id to 0f })
         run()
     }
 
@@ -100,10 +101,10 @@ class SampleRunRepository @Inject constructor(
         val meters = r.meters + 1000f / pace
         val finishedKm = (meters / 1000).toInt()
         val splits = if (finishedKm > r.splits.size) r.splits + (t - r.splits.sum()) else r.splits
-        val warm = (t / 150f).coerceAtMost(1f)
+        val bpm = wearables.heartRate.value?.bpm
         return r.copy(
             seconds = t, meters = meters, currentPace = pace, splits = splits,
-            heartRate = (98 + 54 * warm + sin(t / 11.0) * 4).toInt(),
+            heartRate = bpm, beatSum = r.beatSum + (bpm ?: 0), beatCount = r.beatCount + if (bpm == null) 0 else 1,
             friendMeters = r.friends.associate { f -> f.id to (r.friendMeters[f.id] ?: 0f) + 1000f / (f.paceSecPerKm + (sin(t / 13.0 + f.paceSecPerKm) * 12).toFloat()) },
         )
     }
@@ -127,7 +128,7 @@ class SampleRunRepository @Inject constructor(
         val route = r.route ?: return null
         if (r.meters < 20f) return null
         val record = RunRecord(
-            ids.getAndIncrement(), route, LocalDateTime.now().minusSeconds(r.seconds.toLong()), r.meters.toInt(), r.seconds, r.heartRate, r.splits,
+            ids.getAndIncrement(), route, LocalDateTime.now().minusSeconds(r.seconds.toLong()), r.meters.toInt(), r.seconds, r.avgHeartRate, r.splits,
             (r.meters / 1000 * account.profile.value.weightKg).toInt().coerceAtLeast(1), r.friends,
         )
         history.update { listOf(record) + it }

@@ -12,6 +12,8 @@ hiltAndroidx = "1.4.0"
 camerax = "1.7.0"
 mlkitPose = "18.0.0-beta5"
 litert = "1.4.2"
+healthConnect = "1.1.0"
+healthConnectTesting = "1.0.0-alpha03"
 coroutines = "1.11.0"
 backdrop = "2.0.2"
 junit = "4.13.2"
@@ -40,6 +42,8 @@ camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = 
 camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
 litert = { module = "com.google.ai.edge.litert:litert", version.ref = "litert" }
 mlkit-pose = { module = "com.google.mlkit:pose-detection", version.ref = "mlkitPose" }
+health-connect = { module = "androidx.health.connect:connect-client", version.ref = "healthConnect" }
+health-connect-testing = { module = "androidx.health.connect:connect-testing", version.ref = "healthConnectTesting" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 backdrop = { module = "io.github.kyant0:backdrop", version.ref = "backdrop" }

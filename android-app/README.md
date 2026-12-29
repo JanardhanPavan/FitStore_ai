@@ -23,7 +23,9 @@ The first sync downloads the Android 37.2 SDK and the libraries, so it takes a f
 | Workout, food, cart and report logic | Real, kept in memory. It resets when the app is closed. |
 | Products, orders, courier, payments | Sample data. Nothing is charged. |
 | Runs, friends, map | Simulated run on a drawn map. No GPS yet. |
-| Watch, Health Connect, meal photo scan | Simulated. |
+| Live heart rate | Real. Reads any watch, band or chest strap that follows the Bluetooth heart rate standard, while the app is open. |
+| Steps, sleep, heart rate and watch workouts | Real. Read from Health Connect, where watch apps such as Samsung Health, Garmin Connect, Mi Fitness and Zepp can put them. Nothing is uploaded. |
+| Meal photo scan | Simulated. |
 | Updates | Real. Finds new versions in this project's GitHub releases, downloads them and hands them to Android to install. |
 | Sign up and sign in | Accepts any details. They stay on the phone. |
 

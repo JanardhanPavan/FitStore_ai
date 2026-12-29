@@ -53,6 +53,7 @@ import com.fitstore.app.core.designsystem.Space
 import com.fitstore.app.core.designsystem.Stat
 import com.fitstore.app.core.designsystem.StatRow
 import com.fitstore.app.core.designsystem.Stepper
+import com.fitstore.app.core.designsystem.Tag
 import com.fitstore.app.core.designsystem.floatingGlass
 import com.fitstore.app.core.domain.clock
 import com.fitstore.app.core.domain.dayOf
@@ -69,6 +70,7 @@ import kotlin.math.abs
 fun SessionScreen(go: Navigator, vm: SessionViewModel = hiltViewModel()) {
     val session by vm.session.collectAsStateWithLifecycle()
     val ui by vm.ui.collectAsStateWithLifecycle()
+    val beat by vm.heartRate.collectAsStateWithLifecycle()
     var ending by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
     var wasResting by remember { mutableStateOf(false) }
@@ -125,6 +127,7 @@ fun SessionScreen(go: Navigator, vm: SessionViewModel = hiltViewModel()) {
                     Stat("${s.copy(seconds = ui.elapsed).calories}", "Est. burned", Modifier.weight(1f), unit = "kcal")
                 }
                 ProgressLine(s.setsDone / s.setsTotal.toFloat())
+                beat?.let { Tag("${it.bpm} bpm", color = Fit.colors.danger, icon = FitIcons.HeartPulse) }
             }
         }
         item(key = "tabs") {

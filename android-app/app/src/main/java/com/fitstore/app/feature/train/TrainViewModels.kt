@@ -3,7 +3,9 @@ package com.fitstore.app.feature.train
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.fitstore.app.core.data.WearableRepository
 import com.fitstore.app.core.data.WorkoutRepository
+import com.fitstore.app.core.model.Beat
 import com.fitstore.app.core.model.Equipment
 import com.fitstore.app.core.model.Exercise
 import com.fitstore.app.core.model.Muscle
@@ -57,7 +59,8 @@ class ExerciseViewModel @Inject constructor(handle: SavedStateHandle, private va
 data class SessionUi(val elapsed: Int = 0, val current: Int = 0, val rest: Int = 0, val restTotal: Int = 90)
 
 @HiltViewModel
-class SessionViewModel @Inject constructor(private val repo: WorkoutRepository) : ViewModel() {
+class SessionViewModel @Inject constructor(private val repo: WorkoutRepository, wearables: WearableRepository) : ViewModel() {
+    val heartRate: StateFlow<Beat?> = wearables.heartRate
     val session: StateFlow<WorkoutSession?> = repo.active
     val ui = MutableStateFlow(SessionUi(current = repo.active.value?.exercises?.indexOfFirst { e -> e.sets.any { !it.done } }?.coerceAtLeast(0) ?: 0))
     private var resting: Job? = null

@@ -265,7 +265,7 @@ data class Friend(val id: String, val name: String, val initials: String, val co
 data class SharedRun(val id: String, val title: String, val host: Friend?, val route: RunRoute, val startsAt: LocalDateTime, val runners: List<Friend>, val joined: Boolean)
 
 @Immutable
-data class RunRecord(val id: Long, val route: RunRoute, val date: LocalDateTime, val meters: Int, val seconds: Int, val avgHeartRate: Int, val splits: List<Int>, val calories: Int, val withFriends: List<Friend> = emptyList()) {
+data class RunRecord(val id: Long, val route: RunRoute, val date: LocalDateTime, val meters: Int, val seconds: Int, val avgHeartRate: Int?, val splits: List<Int>, val calories: Int, val withFriends: List<Friend> = emptyList()) {
     val paceSecPerKm: Int get() = if (meters < 10) 0 else (seconds * 1000L / meters).toInt()
 }
 
@@ -278,37 +278,65 @@ data class LiveRun(
     val meters: Float = 0f,
     val seconds: Int = 0,
     val currentPace: Int = 0,
-    val heartRate: Int = 0,
+    /** From a connected watch, or null without one. */
+    val heartRate: Int? = null,
+    val beatSum: Int = 0,
+    val beatCount: Int = 0,
     val splits: List<Int> = emptyList(),
     val friends: List<Friend> = emptyList(),
     val friendMeters: Map<String, Float> = emptyMap(),
     val sharing: Boolean = false,
 ) {
+    val avgHeartRate: Int? get() = if (beatCount == 0) null else beatSum / beatCount
     val avgPace: Int get() = if (meters < 10f) 0 else (seconds * 1000 / meters).toInt()
     val progress: Float get() = route?.let { (meters / (it.km * 1000)).coerceIn(0f, 1f) } ?: 0f
 }
 
 // Watch and health --------------------------------------------------------------------------------
 
-enum class DeviceKind(val label: String) { Watch("Watch"), Band("Fitness band"), Strap("Chest strap") }
+enum class DeviceKind(val label: String) { Watch("Watch"), Band("Fitness band"), Strap("Chest strap"), Other("Heart rate device") }
 
+/** A device found over Bluetooth. [battery] is known once it is connected, if the device tells it. */
 @Immutable
-data class Wearable(val id: String, val name: String, val kind: DeviceKind, val battery: Int)
+data class Wearable(val id: String, val name: String, val kind: DeviceKind, val battery: Int? = null)
+
+enum class WearableProblem { NoBluetooth, BluetoothOff, NotAllowed, LocationOff, CouldNotSearch, CouldNotConnect, NoHeartRate }
 
 sealed interface WearableState {
-    data object None : WearableState
-    data object Scanning : WearableState
+    data class None(val problem: WearableProblem? = null) : WearableState
+    data class Scanning(val devices: List<Wearable> = emptyList()) : WearableState
     data class Found(val devices: List<Wearable>) : WearableState
-    data class Connecting(val device: Wearable) : WearableState
+    /** [again] is true while looking for a device that went out of reach. */
+    data class Connecting(val device: Wearable, val again: Boolean = false) : WearableState
     data class Connected(val device: Wearable) : WearableState
 }
 
+/** One heart rate reading. [at] is the time in milliseconds, so two equal readings in a row still count as two. */
+@Immutable
+data class Beat(val bpm: Int, val at: Long)
+
 enum class HealthData(val label: String, val detail: String) {
     Steps("Steps", "Fills your daily movement"),
-    HeartRate("Heart rate", "Shows effort in workouts and runs"),
-    Sleep("Sleep", "Used for recovery notes"),
-    Exercise("Exercise", "Brings in workouts from other apps"),
+    HeartRate("Heart rate", "Your latest and resting heart rate"),
+    Sleep("Sleep", "How long you slept last night"),
+    Exercise("Exercise", "Workouts recorded on your watch"),
 }
 
+enum class HealthLink { Checking, NotSupported, NeedsInstall, Ready }
+
 @Immutable
-data class DayHealth(val steps: Int, val restingHeartRate: Int, val sleepMinutes: Int)
+data class HealthAccess(val link: HealthLink = HealthLink.Checking, val allowed: Set<HealthData> = emptySet())
+
+@Immutable
+data class WatchWorkout(val id: String, val name: String, val startedAt: LocalDateTime, val minutes: Int, val source: String)
+
+/** What the person's own watch and health apps say about today. Null means nothing was shared or recorded. */
+@Immutable
+data class DayHealth(
+    val steps: Int? = null,
+    val restingHeartRate: Int? = null,
+    val sleepMinutes: Int? = null,
+    val latestHeartRate: Int? = null,
+    val latestHeartRateAt: LocalDateTime? = null,
+    val workouts: List<WatchWorkout> = emptyList(),
+)

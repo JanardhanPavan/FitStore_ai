@@ -205,7 +205,7 @@ fun RunSummaryScreen(go: Navigator, vm: RunSummaryViewModel = hiltViewModel()) {
                 }
                 StatRow {
                     Stat(pace(r.paceSecPerKm), "Pace", Modifier.weight(1f), unit = "/km")
-                    Stat("${r.avgHeartRate}", "Heart rate", Modifier.weight(1f), unit = "bpm")
+                    Stat("${r.avgHeartRate ?: "--"}", "Heart rate", Modifier.weight(1f), unit = "bpm")
                     Stat("${r.calories}", "Burned, est.", Modifier.weight(1f), unit = "kcal")
                 }
             }

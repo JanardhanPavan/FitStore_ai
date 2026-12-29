@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fitstore.app.core.data.AccountRepository
 import com.fitstore.app.core.data.BodyRepository
+import com.fitstore.app.core.data.HealthRepository
 import com.fitstore.app.core.data.SettingsRepository
 import com.fitstore.app.core.data.ThemeChoice
 import com.fitstore.app.core.data.UpdateRepository
@@ -34,10 +35,12 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var account: AccountRepository
     @Inject lateinit var body: BodyRepository
     @Inject lateinit var updates: UpdateRepository
+    @Inject lateinit var health: HealthRepository
 
     override fun onStart() {
         super.onStart()
         updates.check()
+        health.refresh()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -41,7 +41,8 @@ The app's screens are built. The app and the backend are not connected yet.
 | Workout, food, cart and report logic | Works, but resets when the app is closed |
 | Products, orders and payments in the app | Sample data. No money is taken |
 | Runs, friends and maps | Simulated. No GPS yet |
-| Watch data and meal photo scan | Simulated |
+| Watch, band and chest strap data | Built: live heart rate over Bluetooth, daily data through Health Connect. Still needs testing with real watches |
+| Meal photo scan | Simulated |
 | Backend | Started: product list and user registration |
 
 ## What's in this repo
@@ -92,14 +93,13 @@ The database password in this repo is for local development only.
 
 ## Privacy
 
-The form coach reads camera pictures on the phone. They are never saved or uploaded. To look for updates, the app asks GitHub for this repo's public release list.
+The form coach reads camera pictures on the phone. They are never saved or uploaded. Heart rate, steps, sleep and workouts from your watch are shown on the phone and never uploaded. To look for updates, the app asks GitHub for this repo's public release list.
 
 ## Next
 
 1. Connect the app to the backend: accounts, products and orders
 2. Real GPS runs and maps
-3. Watch and Health Connect data
-4. Meal photo recognition
+3. Meal photo recognition
 
 ## Versions
 

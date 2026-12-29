@@ -94,7 +94,7 @@ fun LiveRunScreen(go: Navigator, vm: LiveRunViewModel = hiltViewModel()) {
             StatRow {
                 Stat(pace(r.currentPace), "Pace now", Modifier.weight(1f), unit = "/km")
                 Stat(pace(r.avgPace), "Average", Modifier.weight(1f), unit = "/km")
-                Stat("${r.heartRate}", "Heart rate", Modifier.weight(1f), unit = "bpm", accent = c.danger)
+                Stat("${r.heartRate ?: "--"}", "Heart rate", Modifier.weight(1f), unit = "bpm", accent = c.danger)
             }
             r.friends.minByOrNull { abs((r.friendMeters[it.id] ?: 0f) - r.meters) }?.let { f ->
                 ListRow(f.name, detail = gap(r, r.friendMeters[f.id] ?: 0f), leading = { Avatar(f) })

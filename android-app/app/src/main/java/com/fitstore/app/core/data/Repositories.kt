@@ -2,13 +2,14 @@ package com.fitstore.app.core.data
 
 import com.fitstore.app.core.designsystem.GlassQuality
 import com.fitstore.app.core.model.Address
+import com.fitstore.app.core.model.Beat
 import com.fitstore.app.core.model.Cart
 import com.fitstore.app.core.model.DayHealth
 import com.fitstore.app.core.model.Exercise
 import com.fitstore.app.core.model.FoodDay
 import com.fitstore.app.core.model.FoodItem
 import com.fitstore.app.core.model.Friend
-import com.fitstore.app.core.model.HealthData
+import com.fitstore.app.core.model.HealthAccess
 import com.fitstore.app.core.model.LiveRun
 import com.fitstore.app.core.model.Meal
 import com.fitstore.app.core.model.Order
@@ -25,7 +26,6 @@ import com.fitstore.app.core.model.WorkoutPlan
 import com.fitstore.app.core.model.WorkoutSession
 import java.time.LocalDate
 import java.time.LocalDateTime
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 /*
@@ -122,15 +122,26 @@ interface RunRepository {
     fun finish(): RunRecord?
 }
 
+/** A watch, band or strap that sends its heart rate over Bluetooth. */
 interface WearableRepository {
     val state: StateFlow<WearableState>
-    val heartRate: Flow<Int>
-    val sharing: StateFlow<Set<HealthData>>
-    val today: StateFlow<DayHealth>
+    /** The newest reading, or null when nothing is connected or the device is not being worn. */
+    val heartRate: StateFlow<Beat?>
+    /** The device used last time, to connect again with one tap. */
+    val last: StateFlow<Wearable?>
     fun scan()
     fun connect(device: Wearable)
     fun disconnect()
-    fun setSharing(data: HealthData, on: Boolean)
+    fun forget()
+}
+
+/** Steps, sleep, heart rate and workouts that watch apps put in Health Connect. */
+interface HealthRepository {
+    val access: StateFlow<HealthAccess>
+    val today: StateFlow<DayHealth>
+    /** What to ask Android for, one name per permission. */
+    val permissions: Set<String>
+    fun refresh()
 }
 
 fun List<FoodDay>.on(date: LocalDate): FoodDay = find { it.date == date } ?: FoodDay(date)
