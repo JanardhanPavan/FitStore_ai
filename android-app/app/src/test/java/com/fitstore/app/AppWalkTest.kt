@@ -1,15 +1,11 @@
 package com.fitstore.app
 
-import androidx.compose.ui.test.swipeUp
-import androidx.compose.ui.test.swipeLeft
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.semantics.SemanticsActions
+import android.content.Intent
 import android.os.Looper
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
@@ -19,13 +15,23 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeUp
 import com.fitstore.app.core.data.ThemeChoice
 import com.github.takahirom.roborazzi.captureRoboImage
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
+import dagger.hilt.android.testing.HiltTestApplication
 import java.time.Duration
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -37,11 +43,16 @@ import org.robolectric.annotation.GraphicsMode
 
 /** Uses the real app from sign up to every screen, the way a person would. */
 @OptIn(ExperimentalTestApi::class)
+@HiltAndroidTest
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36], qualifiers = "w390dp-h844dp-xhdpi")
+@Config(application = HiltTestApplication::class, sdk = [36], qualifiers = "w390dp-h844dp-xhdpi")
 class AppWalkTest {
-    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    // Before the rules open the app, because it looks for updates straight away.
+    init { FakeReleases.reset() }
+
+    @get:Rule(order = 0) val hilt = HiltAndroidRule(this)
+    @get:Rule(order = 1) val rule = createAndroidComposeRule<MainActivity>()
     private var folder = "dark"
 
     private fun snap(name: String) {
@@ -54,8 +65,10 @@ class AppWalkTest {
     private fun see(text: String) = see(hasText(text))
 
     /** Finds a control by its text or description, scrolling the screen to it when needed. */
-    private fun tap(label: String) {
-        val target = (hasText(label) or hasContentDescription(label)) and hasClickAction()
+    private fun tap(label: String) = tap(hasText(label) or hasContentDescription(label))
+
+    private fun tap(matcher: SemanticsMatcher) {
+        val target = matcher and hasClickAction()
         if (rule.onAllNodes(target).fetchSemanticsNodes().isEmpty()) {
             rule.waitForIdle()
             val lists = rule.onAllNodes(hasScrollAction())
@@ -148,6 +161,60 @@ class AppWalkTest {
         tap("Profile")
         see("82 kg")
         snap("38-body-changed")
+    }
+
+    @Test
+    fun updates() {
+        // Nothing new yet: no card on Home, and Settings says so.
+        rule.onAllNodes(hasText("is out", substring = true)).assertCountEquals(0)
+        tap("Profile")
+        tap("Settings")
+        see("You have the newest version")
+        FakeReleases.offline = true
+        tap("Check")
+        see(hasText("Couldn't reach GitHub", substring = true))
+
+        FakeReleases.reset()
+        FakeReleases.list = "[${release("FitStore-9.0.0")}]"
+        tap("Check")
+        see("FitStore 9.0.0 is out")
+        snap("39-settings-update")
+        back()
+        back()
+        see("FitStore 9.0.0 is out")
+        snap("40-home-update")
+
+        tap("FitStore 9.0.0 is out")
+        see("What's new")
+        rule.onAllNodes(hasText("Install")).assertCountEquals(0)
+        snap("41-update-sheet")
+        // A damaged file is refused and explained.
+        FakeReleases.file = sampleApk.copyOf(5_000)
+        tap(hasText("Download update", substring = true))
+        see(hasText("damaged", substring = true))
+        FakeReleases.file = sampleApk
+        tap(hasText("Download update", substring = true))
+        see("Install now")
+        snap("42-update-ready")
+        tap("Install now")
+        val sent = shadowOf(rule.activity).nextStartedActivity
+        assertEquals("application/vnd.android.package-archive", sent.type)
+        assertEquals("content://com.fitstore.app.updates/updates/FitStore-9.0.0.apk", sent.dataString)
+        assertTrue(sent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+    }
+
+    @Test
+    fun updateLater() {
+        FakeReleases.list = "[${release("FitStore-9.0.0")}]"
+        tap("Profile")
+        tap("Settings")
+        tap("Check")
+        tap("Update")
+        tap("Later")
+        back()
+        back()
+        see("Next workout")
+        rule.onAllNodes(hasText("FitStore 9.0.0 is out")).assertCountEquals(0)
     }
 
     @Test

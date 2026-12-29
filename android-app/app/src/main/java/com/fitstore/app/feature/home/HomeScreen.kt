@@ -14,6 +14,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -69,6 +72,9 @@ import com.fitstore.app.core.model.Product
 import com.fitstore.app.core.model.Profile
 import com.fitstore.app.core.model.WorkoutPlan
 import com.fitstore.app.core.model.WorkoutSession
+import com.fitstore.app.feature.update.UpdateCard
+import com.fitstore.app.feature.update.UpdateSheet
+import com.fitstore.app.feature.update.UpdateViewModel
 import com.fitstore.app.navigation.Navigator
 import com.fitstore.app.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -123,7 +129,9 @@ class HomeViewModel @Inject constructor(
 }
 
 @Composable
-fun HomeScreen(go: Navigator, vm: HomeViewModel = hiltViewModel()) {
+fun HomeScreen(go: Navigator, vm: HomeViewModel = hiltViewModel(), updates: UpdateViewModel = hiltViewModel()) {
+    val update by updates.state.collectAsStateWithLifecycle()
+    var updating by rememberSaveable { mutableStateOf(false) }
     val state by vm.state.collectAsStateWithLifecycle()
     val s = state
     FitScreen(
@@ -140,11 +148,13 @@ fun HomeScreen(go: Navigator, vm: HomeViewModel = hiltViewModel()) {
                 contentAlignment = Alignment.Center,
             ) { Text(s?.profile?.initials.orEmpty(), style = Fit.type.titleSmall, color = Fit.colors.text) }
         },
+        overlay = { UpdateSheet(updating, update, updates::download, { updating = false; updates.postpone() }, { updating = false }) },
     ) {
         if (s == null) {
             items(3) { Skeleton(height = 160.dp) }
             return@FitScreen
         }
+        if (update.update != null && !update.postponed) item(key = "update") { UpdateCard(update) { updating = true } }
         s.order?.let { order ->
             item(key = "order") {
                 GlassCard(onClick = { go.to(Routes.order(order.id)) }, tint = Fit.colors.iris.copy(alpha = 0.12f), spacing = Space.s) {

@@ -16,6 +16,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fitstore.app.core.data.AccountRepository
 import com.fitstore.app.core.data.SettingsRepository
 import com.fitstore.app.core.data.ThemeChoice
+import com.fitstore.app.core.data.UpdateRepository
 import com.fitstore.app.core.designsystem.FitTheme
 import com.fitstore.app.core.designsystem.GlassTier
 import com.fitstore.app.navigation.FitNavigation
@@ -26,6 +27,12 @@ import javax.inject.Inject
 class MainActivity : ComponentActivity() {
     @Inject lateinit var settings: SettingsRepository
     @Inject lateinit var account: AccountRepository
+    @Inject lateinit var updates: UpdateRepository
+
+    override fun onStart() {
+        super.onStart()
+        updates.check()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

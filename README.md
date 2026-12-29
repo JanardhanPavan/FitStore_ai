@@ -27,6 +27,7 @@ Workouts, running, food tracking and a fitness store in one Android app, so you 
 - **Store:** product browsing, cart, checkout and order tracking
 - **Weekly report:** the week in charts, with product suggestions based on your own numbers
 - **Profile:** goal, diet, weight, height (feet and inches or cm) and training days
+- **Updates:** the app finds new versions from this repo's releases and installs them when you agree
 - **Design:** glass look with dark and light themes, and a simpler version for older phones
 
 ## Project status
@@ -91,7 +92,7 @@ The database password in this repo is for local development only.
 
 ## Privacy
 
-The form coach reads camera pictures on the phone. They are never saved or uploaded.
+The form coach reads camera pictures on the phone. They are never saved or uploaded. To look for updates, the app asks GitHub for this repo's public release list.
 
 ## Next
 

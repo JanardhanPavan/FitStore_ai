@@ -1,15 +1,15 @@
 package com.fitstore.app
 
-import com.fitstore.app.core.domain.inchesOf
-import com.fitstore.app.core.domain.feetInches
-import com.fitstore.app.core.domain.cmOf
 import com.fitstore.app.core.data.SampleProducts
 import com.fitstore.app.core.designsystem.GlassQuality
 import com.fitstore.app.core.designsystem.GlassTier
 import com.fitstore.app.core.domain.CatalogIds
 import com.fitstore.app.core.domain.WeeklyReportBuilder
 import com.fitstore.app.core.domain.clock
+import com.fitstore.app.core.domain.cmOf
+import com.fitstore.app.core.domain.feetInches
 import com.fitstore.app.core.domain.greeting
+import com.fitstore.app.core.domain.inchesOf
 import com.fitstore.app.core.domain.rupees
 import com.fitstore.app.core.model.Cart
 import com.fitstore.app.core.model.CartLine

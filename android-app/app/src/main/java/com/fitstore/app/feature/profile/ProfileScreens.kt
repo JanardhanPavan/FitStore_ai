@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +55,9 @@ import com.fitstore.app.core.domain.grouped
 import com.fitstore.app.core.model.Diet
 import com.fitstore.app.core.model.Goal
 import com.fitstore.app.core.model.Profile
+import com.fitstore.app.feature.update.UpdateSheet
+import com.fitstore.app.feature.update.UpdateViewModel
+import com.fitstore.app.feature.update.VersionCard
 import com.fitstore.app.feature.welcome.BodyCard
 import com.fitstore.app.navigation.Navigator
 import com.fitstore.app.navigation.Routes
@@ -145,10 +149,19 @@ fun ProfileScreen(go: Navigator, vm: ProfileViewModel = hiltViewModel()) {
 }
 
 @Composable
-fun SettingsScreen(go: Navigator, vm: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(go: Navigator, vm: SettingsViewModel = hiltViewModel(), updates: UpdateViewModel = hiltViewModel()) {
+    val update by updates.state.collectAsStateWithLifecycle()
+    var updating by rememberSaveable { mutableStateOf(false) }
     val s by vm.settings.collectAsStateWithLifecycle()
     val tier = LocalGlassTier.current
-    FitScreen(Pillar.Home, "Settings", onBack = go::back) {
+    FitScreen(
+        Pillar.Home,
+        "Settings",
+        onBack = go::back,
+        overlay = { UpdateSheet(updating, update, updates::download, { updating = false; updates.postpone() }, { updating = false }) },
+    ) {
+        item { SectionHeader("App") }
+        item { VersionCard(update, updates.current, updates::check) { updating = true } }
         item { SectionHeader("Theme") }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {

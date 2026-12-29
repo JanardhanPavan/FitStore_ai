@@ -23,7 +23,8 @@ The first sync downloads the Android 37.2 SDK and the libraries, so it takes a f
 | Products, orders, courier, payments | Sample data. Nothing is charged. |
 | Runs, friends, map | Simulated run on a drawn map. No GPS yet. |
 | Watch, Health Connect, meal photo scan | Simulated. |
-| Sign up and sign in | Accepts any details. Nothing leaves the phone. |
+| Updates | Real. Finds new versions in this project's GitHub releases, downloads them and hands them to Android to install. |
+| Sign up and sign in | Accepts any details. They stay on the phone. |
 
 ## How it is put together
 
@@ -39,7 +40,17 @@ To connect the backend, write a class for the interface in `Repositories.kt` and
 
 Android 13 and newer bend light at the edges, Android 12 blurs, and older or low-memory phones get plain panels. People can change this in Settings.
 
+## Publishing a new version
+
+1. Raise `versionCode` and `versionName` in `app/build.gradle.kts`, and build with `gradlew.bat assembleDebug -PphoneApk`.
+2. Sign it with the same key as the last version. Phones refuse an update signed with another key.
+3. Make a GitHub release with the tag `FitStore-x.y.z` and attach `FitStore-x.y.z.apk`. Pre-releases count, drafts do not.
+
+The app looks for it when it is opened, at most every half hour. The release notes are shown in the app, without the "Install" part.
+
 ## Privacy
+
+The update check asks GitHub for the public release list. It sends no profile or fitness data.
 
 Camera pictures are read on the phone and are never saved or uploaded. The pose library is Google ML Kit, which can send Google usage statistics such as speed and errors, but not pictures.
 
