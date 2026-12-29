@@ -1,0 +1,285 @@
+package com.fitstore.app.core.model
+
+import androidx.compose.runtime.Immutable
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+// People ------------------------------------------------------------------------------------------
+
+enum class Goal(val label: String, val detail: String) {
+    BuildMuscle("Build muscle", "Progressive strength work and enough protein"),
+    LoseFat("Lose fat", "A small calorie gap with steady training"),
+    GetFitter("Get fitter", "Stamina first, with strength twice a week"),
+    StayActive("Stay active", "Simple movement you can keep up"),
+}
+
+enum class Diet(val label: String) { Vegetarian("Vegetarian"), Eggs("Eggs, no meat"), Vegan("Vegan"), Everything("I eat everything") }
+
+@Immutable
+data class Profile(
+    val name: String = "",
+    val email: String = "",
+    val goal: Goal = Goal.BuildMuscle,
+    val diet: Diet = Diet.Everything,
+    val weightKg: Int = 70,
+    val heightCm: Int = 172,
+    val trainingDays: Int = 4,
+    /** How height is shown. It is always kept in centimetres. */
+    val heightInFeet: Boolean = true,
+) {
+    val initials: String
+        get() = name.trim().split(" ").filter { it.isNotEmpty() }.take(2).joinToString("") { it.first().uppercase() }.ifEmpty { "FS" }
+    val firstName: String get() = name.trim().substringBefore(" ")
+    val targets: Targets get() = Targets.forProfile(this)
+}
+
+@Immutable
+data class Targets(val calories: Int, val protein: Int, val carbs: Int, val fat: Int, val moveCalories: Int, val waterMl: Int) {
+    companion object {
+        /** Rough everyday estimates. They guide the sample screens and are not medical advice. */
+        fun forProfile(p: Profile): Targets {
+            val base = 10 * p.weightKg + 6.25 * p.heightCm - 80
+            val active = base * (1.3 + 0.05 * p.trainingDays)
+            val calories = when (p.goal) {
+                Goal.BuildMuscle -> active + 250
+                Goal.LoseFat -> active - 400
+                Goal.GetFitter, Goal.StayActive -> active
+            }.toInt() / 10 * 10
+            val protein = (p.weightKg * if (p.goal == Goal.BuildMuscle || p.goal == Goal.LoseFat) 1.8 else 1.3).toInt()
+            val fat = (calories * 0.27 / 9).toInt()
+            val carbs = (calories - protein * 4 - fat * 9) / 4
+            return Targets(calories, protein, carbs, fat, 350 + 50 * p.trainingDays, p.weightKg * 35 / 50 * 50)
+        }
+    }
+}
+
+// Store -------------------------------------------------------------------------------------------
+
+enum class ProductShape { Tub, Dumbbell, Bands, Mat, Bottle, Shoe, Bar, Strap }
+
+enum class Category(val label: String) { Nutrition("Nutrition"), Strength("Strength"), Mobility("Mobility"), Running("Running"), Accessories("Accessories") }
+
+@Immutable
+data class Product(
+    val id: Long,
+    val name: String,
+    val tagline: String,
+    val description: String,
+    val price: Int,
+    val mrp: Int,
+    val category: Category,
+    val shape: ProductShape,
+    val colorHex: Long,
+    val rating: Float,
+    val ratings: Int,
+    val options: List<String> = emptyList(),
+    val optionLabel: String = "",
+    val facts: List<Pair<String, String>> = emptyList(),
+) {
+    val percentOff: Int get() = if (mrp > price) (mrp - price) * 100 / mrp else 0
+}
+
+@Immutable
+data class CartLine(val product: Product, val option: String?, val quantity: Int) {
+    val key: String get() = "${product.id}/${option.orEmpty()}"
+    val total: Int get() = product.price * quantity
+}
+
+@Immutable
+data class Cart(val lines: List<CartLine> = emptyList()) {
+    val count: Int get() = lines.sumOf { it.quantity }
+    val subtotal: Int get() = lines.sumOf { it.total }
+    val savings: Int get() = lines.sumOf { (it.product.mrp - it.product.price) * it.quantity }
+    val delivery: Int get() = if (lines.isEmpty() || subtotal >= FREE_DELIVERY_FROM) 0 else DELIVERY_FEE
+    val total: Int get() = subtotal + delivery
+
+    companion object {
+        const val FREE_DELIVERY_FROM = 999
+        const val DELIVERY_FEE = 79
+    }
+}
+
+@Immutable
+data class Address(val name: String, val phone: String, val line: String, val city: String, val pincode: String)
+
+enum class PaymentMethod(val label: String, val detail: String) {
+    Upi("UPI", "Pay from any UPI app"),
+    Card("Debit or credit card", "Visa, Mastercard, RuPay"),
+    Cash("Cash on delivery", "Pay when it arrives"),
+}
+
+enum class OrderStage(val label: String, val detail: String) {
+    Placed("Order placed", "We have your order"),
+    Packed("Packed", "Sealed and ready for pickup"),
+    Shipped("Shipped", "On its way to your city"),
+    OutForDelivery("Out for delivery", "The courier is close to you"),
+    Delivered("Delivered", "Handed over at your door"),
+}
+
+@Immutable
+data class Order(
+    val id: String,
+    val lines: List<CartLine>,
+    val total: Int,
+    val address: Address,
+    val payment: PaymentMethod,
+    val placedAt: LocalDateTime,
+    val stage: OrderStage,
+    val stageTimes: Map<OrderStage, LocalDateTime>,
+    val expected: LocalDate,
+    val courierProgress: Float = 0f,
+    val cancelled: Boolean = false,
+) {
+    val isActive: Boolean get() = !cancelled && stage != OrderStage.Delivered
+    val canCancel: Boolean get() = !cancelled && stage < OrderStage.Shipped
+    val itemCount: Int get() = lines.sumOf { it.quantity }
+}
+
+// Training ----------------------------------------------------------------------------------------
+
+enum class Muscle(val label: String) { Chest("Chest"), Back("Back"), Legs("Legs"), Glutes("Glutes"), Shoulders("Shoulders"), Arms("Arms"), Core("Core") }
+
+enum class Equipment(val label: String) { None("No equipment"), Dumbbells("Dumbbells"), Barbell("Barbell"), Bands("Bands"), Bar("Pull-up bar") }
+
+enum class Motion { Squat, PushUp, Lunge, Curl, Plank, Press, Row, Deadlift, PullUp, Bridge, Raise }
+
+@Immutable
+data class Exercise(
+    val id: String,
+    val name: String,
+    val muscle: Muscle,
+    val also: List<Muscle>,
+    val equipment: Equipment,
+    val motion: Motion,
+    val steps: List<String>,
+    val met: Float,
+    val coached: Boolean = false,
+    val timed: Boolean = false,
+)
+
+@Immutable
+data class PlannedExercise(val exercise: Exercise, val sets: Int, val reps: Int, val weightKg: Float)
+
+@Immutable
+data class WorkoutPlan(val id: String, val name: String, val focus: String, val minutes: Int, val exercises: List<PlannedExercise>) {
+    val totalSets: Int get() = exercises.sumOf { it.sets }
+}
+
+@Immutable
+data class SetEntry(val reps: Int, val weightKg: Float, val done: Boolean = false)
+
+@Immutable
+data class SessionExercise(val exercise: Exercise, val sets: List<SetEntry>)
+
+@Immutable
+data class WorkoutSession(
+    val id: Long,
+    val name: String,
+    val startedAt: LocalDateTime,
+    val seconds: Int,
+    val exercises: List<SessionExercise>,
+    val bodyWeightKg: Int,
+) {
+    private val finished: List<Pair<Exercise, SetEntry>>
+        get() = exercises.flatMap { e -> e.sets.filter { it.done }.map { e.exercise to it } }
+    val setsDone: Int get() = finished.size
+    val setsTotal: Int get() = exercises.sumOf { it.sets.size }
+    val reps: Int get() = finished.filterNot { it.first.timed }.sumOf { it.second.reps }
+    val volumeKg: Int get() = finished.filterNot { it.first.timed }.sumOf { (it.second.reps * it.second.weightKg).toDouble() }.toInt()
+
+    /** MET x body weight x hours. An estimate, and the app says so wherever it shows this. */
+    val calories: Int
+        get() {
+            val met = finished.map { it.first.met }.ifEmpty { return 0 }.average()
+            return (met * bodyWeightKg * seconds / 3600.0).toInt()
+        }
+    val setsByMuscle: List<Pair<Muscle, Int>>
+        get() = finished.groupingBy { it.first.muscle }.eachCount().toList().sortedByDescending { it.second }
+}
+
+// Food --------------------------------------------------------------------------------------------
+
+enum class Meal(val label: String) { Breakfast("Breakfast"), Lunch("Lunch"), Snack("Snack"), Dinner("Dinner") }
+
+@Immutable
+data class FoodItem(val id: String, val name: String, val serving: String, val calories: Int, val protein: Float, val carbs: Float, val fat: Float)
+
+@Immutable
+data class FoodEntry(val id: Long, val food: FoodItem, val servings: Float, val meal: Meal) {
+    val calories: Int get() = (food.calories * servings).toInt()
+    val protein: Float get() = food.protein * servings
+    val carbs: Float get() = food.carbs * servings
+    val fat: Float get() = food.fat * servings
+}
+
+@Immutable
+data class FoodDay(val date: LocalDate, val entries: List<FoodEntry> = emptyList(), val waterMl: Int = 0) {
+    val calories: Int get() = entries.sumOf { it.calories }
+    val protein: Int get() = entries.sumOf { it.protein.toDouble() }.toInt()
+    val carbs: Int get() = entries.sumOf { it.carbs.toDouble() }.toInt()
+    val fat: Int get() = entries.sumOf { it.fat.toDouble() }.toInt()
+}
+
+// Running -----------------------------------------------------------------------------------------
+
+/** A spot on the drawn map, each axis from 0 to 1. */
+@Immutable
+data class MapPoint(val x: Float, val y: Float)
+
+@Immutable
+data class RunRoute(val id: String, val name: String, val area: String, val km: Float, val climbM: Int, val points: List<MapPoint>, val seed: Int)
+
+@Immutable
+data class Friend(val id: String, val name: String, val initials: String, val colorHex: Long, val paceSecPerKm: Int, val online: Boolean)
+
+@Immutable
+data class SharedRun(val id: String, val title: String, val host: Friend?, val route: RunRoute, val startsAt: LocalDateTime, val runners: List<Friend>, val joined: Boolean)
+
+@Immutable
+data class RunRecord(val id: Long, val route: RunRoute, val date: LocalDateTime, val meters: Int, val seconds: Int, val avgHeartRate: Int, val splits: List<Int>, val calories: Int, val withFriends: List<Friend> = emptyList()) {
+    val paceSecPerKm: Int get() = if (meters < 10) 0 else (seconds * 1000L / meters).toInt()
+}
+
+enum class RunPhase { Idle, Running, Paused }
+
+@Immutable
+data class LiveRun(
+    val phase: RunPhase = RunPhase.Idle,
+    val route: RunRoute? = null,
+    val meters: Float = 0f,
+    val seconds: Int = 0,
+    val currentPace: Int = 0,
+    val heartRate: Int = 0,
+    val splits: List<Int> = emptyList(),
+    val friends: List<Friend> = emptyList(),
+    val friendMeters: Map<String, Float> = emptyMap(),
+    val sharing: Boolean = false,
+) {
+    val avgPace: Int get() = if (meters < 10f) 0 else (seconds * 1000 / meters).toInt()
+    val progress: Float get() = route?.let { (meters / (it.km * 1000)).coerceIn(0f, 1f) } ?: 0f
+}
+
+// Watch and health --------------------------------------------------------------------------------
+
+enum class DeviceKind(val label: String) { Watch("Watch"), Band("Fitness band"), Strap("Chest strap") }
+
+@Immutable
+data class Wearable(val id: String, val name: String, val kind: DeviceKind, val battery: Int)
+
+sealed interface WearableState {
+    data object None : WearableState
+    data object Scanning : WearableState
+    data class Found(val devices: List<Wearable>) : WearableState
+    data class Connecting(val device: Wearable) : WearableState
+    data class Connected(val device: Wearable) : WearableState
+}
+
+enum class HealthData(val label: String, val detail: String) {
+    Steps("Steps", "Fills your daily movement"),
+    HeartRate("Heart rate", "Shows effort in workouts and runs"),
+    Sleep("Sleep", "Used for recovery notes"),
+    Exercise("Exercise", "Brings in workouts from other apps"),
+}
+
+@Immutable
+data class DayHealth(val steps: Int, val restingHeartRate: Int, val sleepMinutes: Int)

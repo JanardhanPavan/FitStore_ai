@@ -1,0 +1,52 @@
+# FitStore for Android
+
+Shop, workouts, camera form coach, food log, shared runs and a weekly report in one app.
+Kotlin, Jetpack Compose and Material 3. Works on Android 8 (API 26) and newer.
+
+## Run it
+
+1. Open the `android-app` folder in Android Studio.
+2. Let Gradle sync, pick a phone or emulator, and press Run.
+
+From a terminal: `gradlew.bat assembleDebug` on Windows, `./gradlew assembleDebug` elsewhere.
+Tests: `gradlew.bat testDebugUnitTest`. They sign up, then use every main part of the app.
+Add `-Pscreens` to also save a picture of each screen to `app/build/screens`.
+
+The first sync downloads the Android 37.2 SDK and the libraries, so it takes a few minutes.
+
+## What is real and what is sample
+
+| Part | Now |
+| --- | --- |
+| Form coach | Real. Reads the camera on the phone, counts reps and checks form. A demo mode works without a camera. |
+| Workout, food, cart and report logic | Real, kept in memory. It resets when the app is closed. |
+| Products, orders, courier, payments | Sample data. Nothing is charged. |
+| Runs, friends, map | Simulated run on a drawn map. No GPS yet. |
+| Watch, Health Connect, meal photo scan | Simulated. |
+| Sign up and sign in | Accepts any details. Nothing leaves the phone. |
+
+## How it is put together
+
+- `core/designsystem`: colors, type, glass, charts, map, figures
+- `core/model`, `core/domain`: data types and rules, such as rep counting and the weekly report
+- `core/data`: one interface per kind of data, with sample versions behind them
+- `feature/*`: one folder per part of the app
+- `navigation`: routes and the tab bar
+
+To connect the backend, write a class for the interface in `Repositories.kt` and change its line in `DataModule.kt`. Screens stay as they are.
+
+## Glass
+
+Android 13 and newer bend light at the edges, Android 12 blurs, and older or low-memory phones get plain panels. People can change this in Settings.
+
+## Privacy
+
+Camera pictures are read on the phone and are never saved or uploaded. The pose library is Google ML Kit, which can send Google usage statistics such as speed and errors, but not pictures.
+
+## Next
+
+1. Connect the store, orders and accounts to `fitstore-core`.
+2. Real GPS runs and map tiles.
+3. Watch and Health Connect data.
+4. Meal photo recognition on the server.
+5. Release: app signing and a store listing.
