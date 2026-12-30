@@ -1,6 +1,7 @@
 package com.fitstore.app.core.data
 
 import com.fitstore.app.core.designsystem.GlassQuality
+import com.fitstore.app.core.domain.WeekPlan
 import com.fitstore.app.core.model.Address
 import com.fitstore.app.core.model.Beat
 import com.fitstore.app.core.model.Cart
@@ -14,6 +15,7 @@ import com.fitstore.app.core.model.GeoPoint
 import com.fitstore.app.core.model.HealthAccess
 import com.fitstore.app.core.model.LiveRun
 import com.fitstore.app.core.model.Meal
+import com.fitstore.app.core.model.Muscle
 import com.fitstore.app.core.model.Order
 import com.fitstore.app.core.model.PaymentMethod
 import com.fitstore.app.core.model.Place
@@ -22,11 +24,13 @@ import com.fitstore.app.core.model.Profile
 import com.fitstore.app.core.model.RunPlan
 import com.fitstore.app.core.model.RunRecord
 import com.fitstore.app.core.model.SetEntry
+import com.fitstore.app.core.model.Sport
 import com.fitstore.app.core.model.WalkRoute
 import com.fitstore.app.core.model.Wearable
 import com.fitstore.app.core.model.WearableState
 import com.fitstore.app.core.model.WorkoutPlan
 import com.fitstore.app.core.model.WorkoutSession
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlinx.coroutines.flow.StateFlow
@@ -96,6 +100,11 @@ interface WorkoutRepository {
     fun finish(): WorkoutSession?
     fun discard()
     fun saveCoached(exercise: Exercise, reps: Int, seconds: Int)
+    /** What the person trains on each weekday. */
+    val week: StateFlow<WeekPlan>
+    fun setDay(day: DayOfWeek, muscles: Set<Muscle>)
+    /** The workout the week plan gives for [date], or null on a rest day or before a plan is set. */
+    fun planFor(date: LocalDate): WorkoutPlan?
 }
 
 interface FoodRepository {
@@ -117,7 +126,7 @@ interface RunRepository {
     fun save(plan: RunPlan)
     fun delete(id: Long)
     /** Starts recording. Without a [plan] it is an open run from wherever the person is. */
-    fun start(plan: RunPlan?, friends: List<Friend>, share: Boolean)
+    fun start(plan: RunPlan?, friends: List<Friend>, share: Boolean, sport: Sport = plan?.sport ?: Sport.Run)
     fun pause()
     fun resume()
     fun setSharing(on: Boolean)
@@ -140,7 +149,7 @@ interface PlacesRepository {
     suspend fun search(query: String, near: GeoPoint?): List<Place>
     /** The name of a spot on the map, or null when nothing is known there. */
     suspend fun nameOf(at: GeoPoint): Place?
-    suspend fun route(from: GeoPoint, to: GeoPoint): WalkRoute
+    suspend fun route(from: GeoPoint, to: GeoPoint, sport: Sport = Sport.Run): WalkRoute
 }
 
 /** A watch, band or strap that sends its heart rate over Bluetooth. */

@@ -1,5 +1,13 @@
 package com.fitstore.app.core.designsystem
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.spring
@@ -86,6 +94,38 @@ val ContentMaxWidth = 640.dp
  * Every screen starts here. Content is captured into a backdrop, so the header buttons, the bottom
  * action and any sheet blur what is really behind them.
  */
+/** What pulling a tab down does: reads the watch, Health Connect and the rest again. Null turns pulling off. */
+val LocalRefresh = staticCompositionLocalOf<(() -> Unit)?> { null }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Pullable(enabled: Boolean, top: Dp, content: @Composable BoxScope.() -> Unit) {
+    val refresh = LocalRefresh.current
+    if (!enabled || refresh == null) return Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter, content = content)
+    var refreshing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val state = rememberPullToRefreshState()
+    PullToRefreshBox(
+        refreshing,
+        {
+            refreshing = true
+            refresh()
+            // The readings arrive on their own. The spinner shows long enough to see that something happened.
+            scope.launch { delay(900); refreshing = false }
+        },
+        Modifier.fillMaxSize(),
+        state = state,
+        contentAlignment = Alignment.TopCenter,
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                state = state, isRefreshing = refreshing, modifier = Modifier.align(Alignment.TopCenter).padding(top = top),
+                containerColor = Fit.colors.inkRaised, color = Fit.accent,
+            )
+        },
+        content = content,
+    )
+}
+
 @Composable
 fun FitScreen(
     pillar: Pillar,
@@ -109,9 +149,9 @@ fun FitScreen(
                 tab -> TabBarClearance + 12.dp
                 else -> 28.dp
             }
-            Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.TopCenter) {
+            Pullable(tab, status + 72.dp) {
                 LazyColumn(
-                    Modifier.widthIn(max = ContentMaxWidth).fillMaxSize(),
+                    Modifier.imePadding().widthIn(max = ContentMaxWidth).fillMaxSize(),
                     state = listState,
                     contentPadding = PaddingValues(Space.gutter, status + 76.dp, Space.gutter, bottom),
                     verticalArrangement = Arrangement.spacedBy(spacing),

@@ -123,14 +123,16 @@ object OpenMaps {
     const val LIGHT_STYLE = "https://tiles.openfreemap.org/styles/liberty"
     private const val PHOTON = "https://photon.komoot.io"
     private const val ROUTER = "https://routing.openstreetmap.de/routed-foot/route/v1/foot"
+    /** The same free server's cycling router: it keeps to roads and paths bikes may use. */
+    private const val BIKE_ROUTER = "https://routing.openstreetmap.de/routed-bike/route/v1/bike"
 
     fun searchUrl(query: String, near: GeoPoint?): String =
         "$PHOTON/api/?limit=8&lang=en&q=" + URLEncoder.encode(query, "UTF-8") + (near?.let { "&lat=${short(it.lat, 2)}&lon=${short(it.lon, 2)}" } ?: "")
 
     fun nameUrl(at: GeoPoint): String = "$PHOTON/reverse?limit=1&lang=en&lat=${short(at.lat, 5)}&lon=${short(at.lon, 5)}"
 
-    fun routeUrl(from: GeoPoint, to: GeoPoint): String =
-        "$ROUTER/${short(from.lon, 5)},${short(from.lat, 5)};${short(to.lon, 5)},${short(to.lat, 5)}?overview=full&geometries=geojson"
+    fun routeUrl(from: GeoPoint, to: GeoPoint, sport: com.fitstore.app.core.model.Sport = com.fitstore.app.core.model.Sport.Run): String =
+        "${if (sport == com.fitstore.app.core.model.Sport.Ride) BIKE_ROUTER else ROUTER}/${short(from.lon, 5)},${short(from.lat, 5)};${short(to.lon, 5)},${short(to.lat, 5)}?overview=full&geometries=geojson"
 
     private fun short(value: Double, digits: Int) = String.format(Locale.US, "%.${digits}f", value)
 

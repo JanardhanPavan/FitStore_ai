@@ -54,7 +54,7 @@ data class Physique(
         fun mix(a: Float, b: Float, m: Muscle) = a + (b - a) * t(m).coerceIn(0f, 1f)
         return Physique(
             mix(shoulders, other.shoulders, Muscle.Shoulders), mix(chest, other.chest, Muscle.Back), mix(waist, other.waist, Muscle.Core), mix(hips, other.hips, Muscle.Glutes),
-            mix(arm, other.arm, Muscle.Arms), mix(thigh, other.thigh, Muscle.Legs), mix(calf, other.calf, Muscle.Legs),
+            arm + (other.arm - arm) * maxOf(t(Muscle.Biceps), t(Muscle.Triceps)).coerceIn(0f, 1f), mix(thigh, other.thigh, Muscle.Legs), mix(calf, other.calf, Muscle.Legs),
             mix(chestDepth, other.chestDepth, Muscle.Chest), mix(waistDepth, other.waistDepth, Muscle.Core), mix(seatDepth, other.seatDepth, Muscle.Glutes),
         )
     }

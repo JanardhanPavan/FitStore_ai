@@ -122,6 +122,7 @@ fun PlanRunScreen(go: Navigator, vm: PlanRunViewModel = hiltViewModel()) {
                 if (access != LocationAccess.Ready) askLocation() else if (fix != null) focus = MapFocus(listOf(fix.at), request = ++located)
             }, Modifier.align(Alignment.End))
             Column(Modifier.fillMaxWidth().floatingGlass(RoundedCornerShape(34.dp), solidity = 0.8f).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SportChips(s.sport, vm::pick)
                 RouteLine(s) { vm.route() }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Choice("Time", s.startsAt?.let { "${dayOf(it.toLocalDate())}, ${timeOf(it)}" } ?: "Any time") { details = true }

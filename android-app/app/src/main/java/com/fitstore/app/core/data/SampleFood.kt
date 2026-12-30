@@ -4,7 +4,13 @@ import com.fitstore.app.core.model.FoodDay
 import com.fitstore.app.core.model.FoodEntry
 import com.fitstore.app.core.model.FoodItem
 import com.fitstore.app.core.model.Meal
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -36,28 +42,31 @@ val SampleFoods: List<FoodItem> = listOf(
     FoodItem("tofu", "Tofu stir-fry", "1 bowl", 240, 18f, 14f, 13f),
 )
 
+/** What the person eats and drinks. It starts empty each new day and is kept in a file on this phone. */
 @Singleton
-class SampleFoodRepository @Inject constructor() : FoodRepository {
-    private val ids = AtomicLong(1)
+class LocalFoodRepository @Inject constructor(
+    @ApplicationContext context: Context,
+    @AppScope scope: CoroutineScope,
+    account: AccountRepository,
+) : FoodRepository {
+    private val file = JsonFile(context, "food.json", scope)
+    private val ids = AtomicLong(System.currentTimeMillis())
     private var removed: FoodEntry? = null
 
-    private fun entry(id: String, servings: Float, meal: Meal) = FoodEntry(ids.getAndIncrement(), SampleFoods.first { it.id == id }, servings, meal)
+    override val days = MutableStateFlow(file.read()?.let { runCatching { FoodFile.read(it) }.getOrNull() }.orEmpty())
 
-    private fun sampleWeek(): List<FoodDay> {
-        val today = LocalDate.now()
-        fun day(ago: Long, water: Int, vararg e: FoodEntry) = FoodDay(today.minusDays(ago), e.toList(), water)
-        return listOf(
-            day(6, 1500, entry("poha", 1f, Meal.Breakfast), entry("rice", 1.5f, Meal.Lunch), entry("dal", 1f, Meal.Lunch), entry("banana", 1f, Meal.Snack), entry("roti", 3f, Meal.Dinner), entry("chickencurry", 1f, Meal.Dinner), entry("curd", 1f, Meal.Dinner)),
-            day(5, 1750, entry("idli", 1f, Meal.Breakfast), entry("biryani", 1f, Meal.Lunch), entry("chai", 1f, Meal.Snack), entry("almonds", 1f, Meal.Snack), entry("roti", 3f, Meal.Dinner), entry("paneer", 1f, Meal.Dinner)),
-            day(4, 1250, entry("eggs", 1.5f, Meal.Breakfast), entry("oats", 1f, Meal.Breakfast), entry("rice", 1f, Meal.Lunch), entry("rajma", 1f, Meal.Lunch), entry("banana", 1f, Meal.Snack), entry("chicken", 1f, Meal.Dinner), entry("roti", 2f, Meal.Dinner)),
-            day(3, 2000, entry("dosa", 1f, Meal.Breakfast), entry("rice", 1.5f, Meal.Lunch), entry("chickencurry", 1f, Meal.Lunch), entry("sprouts", 1f, Meal.Snack), entry("roti", 3f, Meal.Dinner), entry("dal", 1f, Meal.Dinner)),
-            day(2, 1500, entry("oats", 1f, Meal.Breakfast), entry("biryani", 1f, Meal.Lunch), entry("curd", 1f, Meal.Lunch), entry("chai", 2f, Meal.Snack), entry("roti", 2f, Meal.Dinner), entry("paneer", 1f, Meal.Dinner)),
-            day(1, 1750, entry("eggs", 1f, Meal.Breakfast), entry("poha", 1f, Meal.Breakfast), entry("rice", 1f, Meal.Lunch), entry("dal", 1f, Meal.Lunch), entry("almonds", 1f, Meal.Snack), entry("chicken", 1f, Meal.Dinner), entry("roti", 2f, Meal.Dinner)),
-            day(0, 1000, entry("eggs", 1f, Meal.Breakfast), entry("oats", 1f, Meal.Breakfast), entry("rice", 1f, Meal.Lunch), entry("chickencurry", 1f, Meal.Lunch)),
-        )
+    init {
+        scope.launch {
+            account.step.collect { step ->
+                if (step == AuthStep.SignedOut && days.value.isNotEmpty()) {
+                    days.value = emptyList()
+                    save()
+                }
+            }
+        }
     }
 
-    override val days = MutableStateFlow(sampleWeek())
+    private fun save() = file.write(FoodFile.write(days.value))
 
     override suspend fun search(query: String): List<FoodItem> {
         val q = query.trim()
@@ -71,9 +80,14 @@ class SampleFoodRepository @Inject constructor() : FoodRepository {
         return listOf("rice", "dal", "curd").map { id -> SampleFoods.first { it.id == id } }
     }
 
-    private fun change(block: (FoodDay) -> FoodDay) = days.update { all ->
-        val today = LocalDate.now()
-        if (all.any { it.date == today }) all.map { if (it.date == today) block(it) else it } else all + block(FoodDay(today))
+    private fun change(block: (FoodDay) -> FoodDay) {
+        days.update { all ->
+            val today = LocalDate.now()
+            // Two months is plenty for the reports.
+            val kept = all.filter { it.date > today.minusDays(60) }
+            if (kept.any { it.date == today }) kept.map { if (it.date == today) block(it) else it } else kept + block(FoodDay(today))
+        }
+        save()
     }
 
     override fun add(food: FoodItem, servings: Float, meal: Meal) =
@@ -91,4 +105,31 @@ class SampleFoodRepository @Inject constructor() : FoodRepository {
     }
 
     override fun addWater(ml: Int) = change { it.copy(waterMl = (it.waterMl + ml).coerceIn(0, 8000)) }
+}
+
+/** The saved format. Each food is kept whole, so foods added later still load. */
+object FoodFile {
+    fun write(days: List<FoodDay>): String = JSONObject().put("version", 1).put("days", JSONArray(days.map { d ->
+        JSONObject().put("date", d.date.toString()).put("water", d.waterMl).put("entries", JSONArray(d.entries.map { e ->
+            val f = e.food
+            JSONObject().put("id", e.id).put("servings", e.servings.toDouble()).put("meal", e.meal.name)
+                .put("food", JSONObject().put("id", f.id).put("name", f.name).put("serving", f.serving).put("kcal", f.calories)
+                    .put("protein", f.protein.toDouble()).put("carbs", f.carbs.toDouble()).put("fat", f.fat.toDouble()))
+        }))
+    })).toString()
+
+    fun read(text: String): List<FoodDay> {
+        val days = JSONObject(text).getJSONArray("days")
+        return List(days.length()) { days.getJSONObject(it) }.map { d ->
+            val entries = d.getJSONArray("entries")
+            FoodDay(LocalDate.parse(d.getString("date")), List(entries.length()) { entries.getJSONObject(it) }.map { e ->
+                val f = e.getJSONObject("food")
+                FoodEntry(
+                    e.getLong("id"),
+                    FoodItem(f.getString("id"), f.getString("name"), f.getString("serving"), f.getInt("kcal"), f.getDouble("protein").toFloat(), f.getDouble("carbs").toFloat(), f.getDouble("fat").toFloat()),
+                    e.getDouble("servings").toFloat(), Meal.valueOf(e.getString("meal")),
+                )
+            }, d.getInt("water"))
+        }
+    }
 }

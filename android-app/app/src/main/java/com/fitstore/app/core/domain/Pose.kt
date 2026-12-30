@@ -113,6 +113,14 @@ object Motions {
             side(.12f to .82f, .23f to .83f, .33f to .87f, .43f to .88f, .47f to .83f, .64f to .66f, .68f to .88f) to
                 side(.12f to .82f, .23f to .83f, .33f to .87f, .43f to .88f, .46f to .67f, .65f to .64f, .68f to .88f)
             ),
+        Motion.Extension to (
+            side(.50f to .14f, .50f to .27f, .53f to .14f, .53f to .02f, .50f to .53f, .50f to .72f, .49f to .91f) to
+                side(.50f to .14f, .50f to .27f, .53f to .14f, .40f to .24f, .50f to .53f, .50f to .72f, .49f to .91f)
+            ),
+        Motion.Crunch to (
+            side(.12f to .82f, .23f to .83f, .32f to .80f, .42f to .79f, .47f to .83f, .62f to .68f, .70f to .88f) to
+                side(.22f to .70f, .30f to .76f, .40f to .73f, .52f to .70f, .47f to .83f, .62f to .68f, .70f to .88f)
+            ),
         Motion.Raise to (
             standing to side(.50f to .14f, .50f to .27f, .63f to .27f, .76f to .25f, .50f to .53f, .50f to .72f, .49f to .91f)
             ),

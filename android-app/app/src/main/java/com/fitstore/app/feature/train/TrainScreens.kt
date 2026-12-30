@@ -1,5 +1,13 @@
 package com.fitstore.app.feature.train
 
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.FlowRow
+import com.fitstore.app.core.domain.WeekPlanner
+import com.fitstore.app.core.domain.WeekPlan
+import java.util.Locale
+import java.time.format.TextStyle
+import java.time.LocalDate
+import java.time.DayOfWeek
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -68,7 +76,11 @@ fun target(p: PlannedExercise): String = when {
 fun TrainScreen(go: Navigator, vm: TrainViewModel = hiltViewModel()) {
     val history by vm.history.collectAsStateWithLifecycle()
     val active by vm.active.collectAsStateWithLifecycle()
+    val week by vm.week.collectAsStateWithLifecycle()
     var open by remember { mutableStateOf<WorkoutPlan?>(null) }
+    var editing by remember { mutableStateOf<DayOfWeek?>(null) }
+    var editingShown by remember { mutableStateOf(DayOfWeek.MONDAY) }
+    val today = remember(week) { vm.today() }
     var shown by remember { mutableStateOf(vm.plans.first()) }
     FitScreen(
         Pillar.Train,
@@ -88,6 +100,7 @@ fun TrainScreen(go: Navigator, vm: TrainViewModel = hiltViewModel()) {
                     GlassButton("Start ${shown.name.lowercase()}", { vm.start(shown); open = null; go.to(Routes.SESSION) }, Modifier.fillMaxWidth(), icon = FitIcons.Play)
                 }
             }
+            DaySheet(editing != null, editingShown, week[editingShown].orEmpty(), { editing = null }) { vm.setDay(editingShown, it) }
         },
     ) {
         active?.let { s ->
@@ -95,6 +108,48 @@ fun TrainScreen(go: Navigator, vm: TrainViewModel = hiltViewModel()) {
                 GlassCard(onClick = { go.to(Routes.SESSION) }, tint = Fit.accent.copy(alpha = 0.18f)) {
                     ListRow("Continue ${s.name.lowercase()}", detail = "${s.setsDone} of ${s.setsTotal} sets done", leading = { IconBadge(FitIcons.Timer, Fit.accent) }, trailing = { Chevron() })
                 }
+            }
+        }
+        item(key = "today") {
+            GlassCard(tint = Fit.accent.copy(alpha = 0.12f)) {
+                val day = LocalDate.now().dayOfWeek
+                Text("Today, ${dayName(day)}", style = Fit.type.labelLarge, color = Fit.accent)
+                when {
+                    today != null -> {
+                        Text(today.name, style = Fit.type.headlineMedium, color = Fit.colors.text)
+                        Text("${today.exercises.size} exercises, about ${today.minutes} min", style = Fit.type.bodyMedium, color = Fit.colors.textMuted)
+                        GlassButton("See today's workout", { shown = today; open = today }, Modifier.fillMaxWidth(), icon = FitIcons.Play)
+                    }
+                    week.isEmpty() -> {
+                        Text("Plan your week", style = Fit.type.headlineMedium, color = Fit.colors.text)
+                        Text("Pick what you train on each day, like chest and triceps on Monday. Home then shows the day's workout.", style = Fit.type.bodyMedium, color = Fit.colors.textMuted)
+                        GlassButton("Set up my week", { editingShown = day; editing = day }, Modifier.fillMaxWidth())
+                    }
+                    else -> {
+                        Text("Rest day", style = Fit.type.headlineMedium, color = Fit.colors.text)
+                        Text(nextTraining(week, day)?.let { (d, m) -> "Next: ${WeekPlanner.name(m).lowercase()} on ${dayName(d)}." } ?: "Recover well.", style = Fit.type.bodyMedium, color = Fit.colors.textMuted)
+                    }
+                }
+            }
+        }
+        item(key = "week-title") { SectionHeader("Your week") }
+        item(key = "week") {
+            GlassCard(padding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
+                DayOfWeek.entries.forEach { d ->
+                    val muscles = week[d].orEmpty()
+                    ListRow(
+                        dayName(d), detail = WeekPlanner.name(muscles), onClick = { editingShown = d; editing = d },
+                        leading = { IconBadge(if (muscles.isEmpty()) FitIcons.Moon else FitIcons.Dumbbell, if (muscles.isEmpty()) Fit.colors.textMuted else Fit.accent) },
+                        trailing = { if (d == LocalDate.now().dayOfWeek) Tag("Today"); Chevron() },
+                    )
+                }
+            }
+        }
+        item(key = "muscles-title") { SectionHeader("Train a muscle group") }
+        item(key = "muscles") {
+            ChipRow {
+                Muscle.entries.forEach { m -> GlassChip("${m.label} (${vm.count(m)})", false, { vm.workoutFor(setOf(m))?.let { shown = it; open = it } }) }
+                WeekPlanner.Combos.forEach { (name, muscles) -> GlassChip(name, false, { vm.workoutFor(muscles)?.let { shown = it; open = it } }) }
             }
         }
         item(key = "coach") {
@@ -209,5 +264,29 @@ fun ExerciseScreen(go: Navigator, vm: ExerciseViewModel = hiltViewModel()) {
             }
         }
         item { Text("You need: ${e.equipment.label.lowercase()}. Stop if anything hurts.", Modifier.padding(top = Space.s), style = Fit.type.bodySmall, color = Fit.colors.textMuted) }
+    }
+}
+
+private fun dayName(d: DayOfWeek): String = d.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+
+/** The next day in the week plan with training, after [from]. */
+private fun nextTraining(week: WeekPlan, from: DayOfWeek): Pair<DayOfWeek, Set<Muscle>>? =
+    (1..7).map { from.plus(it.toLong()) }.firstNotNullOfOrNull { d -> week[d]?.takeIf { it.isNotEmpty() }?.let { d to it } }
+
+/** Picks what to train on one day: a ready pair, any mix of muscles, or rest. */
+@Composable
+private fun BoxScope.DaySheet(visible: Boolean, day: DayOfWeek, chosen: Set<Muscle>, onDone: () -> Unit, onChange: (Set<Muscle>) -> Unit) {
+    GlassSheet(visible, dayName(day), onDone) {
+        Text(WeekPlanner.name(chosen), style = Fit.type.titleLarge, color = Fit.colors.text)
+        Text("Ready pairs", style = Fit.type.labelLarge, color = Fit.colors.textMuted)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+            WeekPlanner.Combos.forEach { (name, muscles) -> GlassChip(name, chosen == muscles, { onChange(if (chosen == muscles) emptySet() else muscles) }) }
+        }
+        Text("Or pick muscles, as many as you like", style = Fit.type.labelLarge, color = Fit.colors.textMuted)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+            Muscle.entries.forEach { m -> GlassChip(m.label, m in chosen, { onChange(if (m in chosen) chosen - m else chosen + m) }) }
+        }
+        GlassChip("Rest day", chosen.isEmpty(), { onChange(emptySet()) }, icon = FitIcons.Moon)
+        GlassButton("Done", onDone, Modifier.fillMaxWidth())
     }
 }

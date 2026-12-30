@@ -35,8 +35,8 @@ interface DataModule {
     @Binds fun catalog(impl: SampleCatalogRepository): CatalogRepository
     @Binds fun cart(impl: SampleCartRepository): CartRepository
     @Binds fun orders(impl: SampleOrderRepository): OrderRepository
-    @Binds fun workouts(impl: SampleWorkoutRepository): WorkoutRepository
-    @Binds fun food(impl: SampleFoodRepository): FoodRepository
+    @Binds fun workouts(impl: LocalWorkoutRepository): WorkoutRepository
+    @Binds fun food(impl: LocalFoodRepository): FoodRepository
     @Binds fun runs(impl: LocalRunRepository): RunRepository
 
     companion object {

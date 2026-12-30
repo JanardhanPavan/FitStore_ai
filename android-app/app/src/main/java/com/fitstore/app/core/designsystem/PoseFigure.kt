@@ -47,6 +47,7 @@ import com.fitstore.app.core.domain.JointPoint
 import com.fitstore.app.core.domain.Motions
 import com.fitstore.app.core.domain.PoseFrame
 import com.fitstore.app.core.domain.angle
+import com.fitstore.app.core.model.Equipment
 import com.fitstore.app.core.model.Exercise
 import com.fitstore.app.core.model.Motion
 import com.fitstore.app.core.model.Muscle
@@ -125,7 +126,7 @@ fun DrawScope.drawMannequin(frame: PoseFrame, exercise: Exercise, physique: Phys
     val far = SolidColor(if (dark) Color(0xFF5B6178) else Color(0xFF9AA0B4))
     val shorts = SolidColor(if (dark) Color(0xFF454C68) else Color(0xFF7F879F))
 
-    val floor = if (motion == Motion.Plank) 0.785f else if (lying) 0.835f else if (motion == Motion.Bridge || motion == Motion.FloorPress) 0.915f else 0.955f
+    val floor = if (motion == Motion.Plank) 0.785f else if (lying) 0.835f else if (motion == Motion.Bridge || motion == Motion.FloorPress || motion == Motion.Crunch) 0.915f else 0.955f
     drawOval(
         (if (dark) Color.Black else Color(0xFF6B7288)).copy(alpha = 0.35f),
         origin + Offset(side * 0.12f, side * (floor - 0.022f)), Size(side * 0.76f, side * 0.044f),
@@ -212,18 +213,20 @@ fun DrawScope.drawMannequin(frame: PoseFrame, exercise: Exercise, physique: Phys
     red(Muscle.Chest)?.let { chest(it.copy(alpha = 0.5f)) }
     val upperArm = limbPath(shoulder, elbow, 3.4f * arm, 2.6f * arm)
     val armTurn = (elbow - shoulder).let { atan2(it.y, it.x) * 180f / PI.toFloat() }
-    red(Muscle.Arms)?.let { patch(upperArm, lerp(shoulder, elbow, 0.58f), 5.4f, 2.7f, armTurn, it) }
+    // From the side, biceps and triceps share the upper arm. The main muscle wins.
+    val arms = listOfNotNull(red(Muscle.Biceps), red(Muscle.Triceps))
+    (arms.firstOrNull { it == MuscleRed } ?: arms.firstOrNull())?.let { patch(upperArm, lerp(shoulder, elbow, 0.58f), 5.4f, 2.7f, armTurn, it) }
     red(Muscle.Shoulders)?.let { patch(upperArm, lerp(shoulder, elbow, 0.08f), 4.6f, 3.6f, armTurn, it) }
     limb(elbow, wrist, 2.6f * arm, 1.8f * u, body)
 
-    val plate = when (motion) {
-        Motion.Curl, Motion.Press, Motion.FloorPress, Motion.Row, Motion.Raise -> 4.6f
-        Motion.Deadlift -> 7f
+    val plate = when (exercise.equipment) {
+        Equipment.Dumbbells -> 4.6f
+        Equipment.Barbell -> 7f
         else -> 0f
     }
     if (plate > 0f) {
         drawCircle(kit, plate * u, wrist)
-        drawCircle(if (dark || motion == Motion.Deadlift) Color(0xFF20253A) else Color.White, plate * 0.32f * u, wrist)
+        drawCircle(if (dark || exercise.equipment == Equipment.Barbell) Color(0xFF20253A) else Color.White, plate * 0.32f * u, wrist)
     }
 }
 

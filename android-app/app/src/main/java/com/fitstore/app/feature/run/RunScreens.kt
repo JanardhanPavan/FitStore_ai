@@ -32,6 +32,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fitstore.app.core.data.LocationAccess
 import com.fitstore.app.core.designsystem.ButtonKind
+import com.fitstore.app.core.designsystem.GlassChip
+import com.fitstore.app.core.domain.paceOrSpeed
+import com.fitstore.app.core.model.Sport
 import com.fitstore.app.core.designsystem.Chevron
 import com.fitstore.app.core.designsystem.Fit
 import com.fitstore.app.core.designsystem.FitIcons
@@ -86,6 +89,7 @@ fun RunScreen(go: Navigator, vm: RunViewModel = hiltViewModel()) {
     val here by vm.here.collectAsStateWithLifecycle()
     val access by vm.access.collectAsStateWithLifecycle()
     var starting by remember { mutableStateOf(false) }
+    val sport by vm.sport.collectAsStateWithLifecycle()
     val askLocation = rememberLocationAsk(vm::located)
     val begin = rememberRunStart(vm::located) { vm.start(); go.to(Routes.LIVE_RUN) }
     fun prepare(plan: RunPlan?) {
@@ -97,9 +101,9 @@ fun RunScreen(go: Navigator, vm: RunViewModel = hiltViewModel()) {
         tab = true,
         actions = { GlassIconButton(FitIcons.Plus, "Plan a run", { go.to(Routes.PLAN_RUN) }) },
         overlay = {
-            GlassSheet(starting, setup.plan?.title ?: "Open run", { starting = false }) {
+            GlassSheet(starting, setup.plan?.title ?: "Open ${setup.sport.verb}", { starting = false }) {
                 Text(
-                    setup.plan?.let { "${distance(it.goalMeters)} from ${it.start.name}." } ?: "Run wherever you like. Your way and distance are recorded with GPS.",
+                    setup.plan?.let { "${distance(it.goalMeters)} from ${it.start.name}." } ?: "${setup.sport.label} wherever you like. Your way and distance are recorded with GPS.",
                     style = Fit.type.bodyMedium, color = Fit.colors.textMuted,
                 )
                 if (setup.plan?.path?.isNotEmpty() == true) {
@@ -112,7 +116,7 @@ fun RunScreen(go: Navigator, vm: RunViewModel = hiltViewModel()) {
                     SampleNote("These friends are examples. Your location is not sent to anyone yet.")
                 }
                 if (access != LocationAccess.Ready) LocationHelp(access, vm::located)
-                GlassButton("Start run", { begin { starting = false } }, Modifier.fillMaxWidth(), icon = FitIcons.Play)
+                GlassButton("Start ${setup.sport.verb}", { begin { starting = false } }, Modifier.fillMaxWidth(), icon = FitIcons.Play)
             }
         },
     ) {
@@ -135,9 +139,10 @@ fun RunScreen(go: Navigator, vm: RunViewModel = hiltViewModel()) {
                         GlassButton(if (access == LocationAccess.Off) "Turn on location" else "Show where I am", askLocation, Modifier.align(Alignment.Center), icon = FitIcons.Locate)
                     }
                 }
+                SportChips(sport, vm::pick, Modifier.padding(horizontal = 4.dp))
                 Row(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GlassButton("Plan a run", { go.to(Routes.PLAN_RUN) }, Modifier.weight(1f), ButtonKind.Glass, FitIcons.MapPin)
-                    GlassButton("Start run", { prepare(null) }, Modifier.weight(1f), icon = FitIcons.Play)
+                    GlassButton("Plan a route", { go.to(Routes.PLAN_RUN) }, Modifier.weight(1f), ButtonKind.Glass, FitIcons.MapPin)
+                    GlassButton("Start ${sport.verb}", { prepare(null) }, Modifier.weight(1f), icon = FitIcons.Play)
                 }
                 MapCredits(Modifier.padding(horizontal = 10.dp))
             }
@@ -157,7 +162,7 @@ fun RunScreen(go: Navigator, vm: RunViewModel = hiltViewModel()) {
         items(history, key = { "h${it.id}" }) { r ->
             GlassCard(onClick = { go.to(Routes.runSummary(r.id)) }, padding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)) {
                 ListRow(
-                    r.title, detail = "${dayOf(r.date.toLocalDate())}, ${pace(r.paceSecPerKm)} /km",
+                    r.title, detail = "${r.sport.label}, ${dayOf(r.date.toLocalDate())}, ${paceOrSpeed(r.sport, r.paceSecPerKm).let { (v, u) -> "$v $u" }}",
                     leading = { Box(Modifier.size(58.dp).restingGlass(RoundedCornerShape(16.dp))) { RouteShape(r.track) } },
                     trailing = { Text("${km(r.meters)} km", style = Fit.type.titleLarge, color = Fit.colors.text); Chevron() },
                 )
@@ -176,14 +181,14 @@ private fun PlanCard(plan: RunPlan, onStart: () -> Unit, onDelete: () -> Unit) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(plan.title, style = Fit.type.titleLarge, color = Fit.colors.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(plan.startsAt?.let { "${dayOf(it.toLocalDate())}, ${timeOf(it)}" } ?: "Any time", style = Fit.type.bodyMedium, color = Fit.accent)
-                Text("${distance(plan.goalMeters)} from ${plan.start.name}", style = Fit.type.bodySmall, color = Fit.colors.textMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text("${plan.sport.label}, ${distance(plan.goalMeters)} from ${plan.start.name}", style = Fit.type.bodySmall, color = Fit.colors.textMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             GlassIconButton(FitIcons.Close, "Delete ${plan.title}", onDelete, size = 44.dp, floating = false)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             plan.invited.forEach { Avatar(it, 32.dp) }
             Box(Modifier.weight(1f))
-            GlassButton("Start run", onStart, icon = FitIcons.Play)
+            GlassButton("Start ${plan.sport.verb}", onStart, icon = FitIcons.Play)
         }
     }
 }
@@ -191,7 +196,14 @@ private fun PlanCard(plan: RunPlan, onStart: () -> Unit, onDelete: () -> Unit) {
 @Composable
 fun RunSummaryScreen(go: Navigator, vm: RunSummaryViewModel = hiltViewModel()) {
     val r = vm.run
-    FitScreen(Pillar.Run, "Run summary", onBack = go::back, bottomAction = { GlassButton("Done", go::back, Modifier.weight(1f)) }) {
+    FitScreen(
+        Pillar.Run, r?.let { "${it.sport.label} summary" } ?: "Summary", onBack = go::back,
+        actions = { if (r != null) GlassIconButton(FitIcons.Share, "Share this ${r?.sport?.verb ?: "run"}", { go.to(Routes.runShare(r.id)) }) },
+        bottomAction = {
+            if (r != null) GlassButton("Share", { go.to(Routes.runShare(r.id)) }, Modifier.weight(1f), ButtonKind.Glass, FitIcons.Share)
+            GlassButton("Done", go::back, Modifier.weight(1f))
+        },
+    ) {
         if (r == null) {
             item { MessageState(FitIcons.Route, "Run not found", "It may have been removed.") }
             return@FitScreen
@@ -215,7 +227,7 @@ fun RunSummaryScreen(go: Navigator, vm: RunSummaryViewModel = hiltViewModel()) {
                     Stat(clock(r.seconds), "Time", Modifier.weight(1f), large = true)
                 }
                 StatRow {
-                    Stat(pace(r.paceSecPerKm), "Pace", Modifier.weight(1f), unit = "/km")
+                    paceOrSpeed(r.sport, r.paceSecPerKm).let { (v, u) -> Stat(v, if (r.sport.showsSpeed) "Speed" else "Pace", Modifier.weight(1f), unit = u) }
                     Stat("${r.avgHeartRate ?: "--"}", "Heart rate", Modifier.weight(1f), unit = "bpm")
                     Stat("${r.calories}", "Burned, est.", Modifier.weight(1f), unit = "kcal")
                 }
@@ -241,5 +253,13 @@ fun RunSummaryScreen(go: Navigator, vm: RunSummaryViewModel = hiltViewModel()) {
             }
         }
         item { MapCredits() }
+    }
+}
+
+/** Run, walk or ride. */
+@Composable
+fun SportChips(selected: Sport, onPick: (Sport) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Sport.entries.forEach { s -> GlassChip(s.label, s == selected, { onPick(s) }, icon = if (s == selected) FitIcons.Check else null) }
     }
 }

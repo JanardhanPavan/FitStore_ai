@@ -40,6 +40,9 @@ class FormCoach(private val motion: Motion) {
         Motion.Lunge -> Spec(Triple(Joint.HipL, Joint.KneeL, Joint.AnkleL), 158f, 110f, "Drop your back knee", "Lower your back knee more", "Push up through your front foot")
         Motion.PushUp -> Spec(Triple(Joint.ShoulderL, Joint.ElbowL, Joint.WristL), 155f, 100f, "Lower your chest", "Bring your chest closer to the floor", "Press the floor away")
         Motion.Curl -> Spec(Triple(Joint.ShoulderL, Joint.ElbowL, Joint.WristL), 150f, 65f, "Curl up", "Squeeze to the top", "Lower it slowly")
+        Motion.Row -> Spec(Triple(Joint.ShoulderL, Joint.ElbowL, Joint.WristL), 150f, 95f, "Pull to your hip", "Pull your elbow further back", "Lower with control")
+        Motion.PullUp -> Spec(Triple(Joint.ShoulderL, Joint.ElbowL, Joint.WristL), 150f, 75f, "Pull up", "Get your chin over the bar", "Lower all the way down")
+        Motion.Extension -> Spec(Triple(Joint.ShoulderL, Joint.ElbowL, Joint.WristL), 150f, 75f, "Lower behind your head", "Bend your elbow a little more", "Press up until your arm is straight")
         else -> null
     }
 
@@ -160,7 +163,7 @@ class FormCoach(private val motion: Motion) {
             Joint.HipL to Joint.HipR, Joint.KneeL to Joint.KneeR, Joint.AnkleL to Joint.AnkleR,
         )
         val needed = when (motion) {
-            Motion.Curl -> pairs.take(4)
+            Motion.Curl, Motion.Row, Motion.PullUp, Motion.Extension -> pairs.take(4)
             else -> pairs
         }
         fun trust(pick: (Pair<Joint, Joint>) -> Joint) = needed.minOf { p[pick(it)]?.confidence ?: 0f }

@@ -1,5 +1,7 @@
 package com.fitstore.app.feature.coach
 
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -62,6 +64,7 @@ import com.fitstore.app.core.designsystem.Fit
 import com.fitstore.app.core.designsystem.FitIcons
 import com.fitstore.app.core.designsystem.FitScreen
 import com.fitstore.app.core.designsystem.GlassButton
+import com.fitstore.app.core.designsystem.Tag
 import com.fitstore.app.core.designsystem.GlassCard
 import com.fitstore.app.core.designsystem.GlassIconButton
 import com.fitstore.app.core.designsystem.GlassStage
@@ -136,6 +139,9 @@ private fun CoachLive(vm: CoachViewModel, s: CoachState) {
     KeepScreenOn()
     LightStatusIcons()
     Voice(voice, r.cue, if (vm.exercise.timed) r.holdSeconds / 10 * 10 else r.reps, r.phase)
+    val haptics = LocalHapticFeedback.current
+    // A buzz when a set ticks itself off in the workout.
+    LaunchedEffect(s.setsTicked) { if (s.setsTicked > 0) haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
     GlassStage(
         Pillar.Train,
         behind = {
@@ -176,6 +182,7 @@ private fun CoachLive(vm: CoachViewModel, s: CoachState) {
             Modifier.align(Alignment.BottomCenter).systemBarsPadding().padding(14.dp).widthIn(max = 640.dp).fillMaxWidth().floatingGlass(RoundedCornerShape(34.dp)).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(Space.m),
         ) {
+            s.set?.let { Tag(it, icon = FitIcons.Check) }
             val cueColor by animateColorAsState(if (r.good) c.positive else c.warning, label = "cue")
             Text(r.cue, Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, style = Fit.type.headlineSmall, color = cueColor)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -253,7 +260,7 @@ private fun CoachSummary(go: Navigator, vm: CoachViewModel, s: CoachState) {
                 else -> Text("Your form held up well. Add a rep or two next time.", style = Fit.type.bodyLarge, color = Fit.colors.textMuted)
             }
         }
-        item { SampleNote(if (vm.isDemo) "This was the demo figure, so nothing was added to your history." else if (count > 0) "Saved to your recent sessions." else "Nothing was saved.") }
+        item { SampleNote(if (vm.isDemo) "This was the demo figure, so nothing was added to your history." else if (count > 0 && vm.inWorkout) "Your sets were filled in and ticked in your workout." else if (count > 0) "Saved to your recent sessions." else "Nothing was saved.") }
     }
 }
 

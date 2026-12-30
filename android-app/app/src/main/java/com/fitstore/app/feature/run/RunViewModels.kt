@@ -18,6 +18,7 @@ import com.fitstore.app.core.model.Place
 import com.fitstore.app.core.model.RunPhase
 import com.fitstore.app.core.model.RunPlan
 import com.fitstore.app.core.model.RunRecord
+import com.fitstore.app.core.model.Sport
 import com.fitstore.app.core.model.WalkRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
@@ -33,7 +34,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** What is about to start: a saved [plan], or an open run when it is null. */
-data class RunSetup(val plan: RunPlan? = null, val with: Set<String> = emptySet(), val share: Boolean = false)
+data class RunSetup(val plan: RunPlan? = null, val with: Set<String> = emptySet(), val share: Boolean = false, val sport: Sport = plan?.sport ?: Sport.Run)
 
 @HiltViewModel
 class RunViewModel @Inject constructor(private val repo: RunRepository, private val location: LocationRepository, private val settings: SettingsRepository) : ViewModel() {
@@ -45,15 +46,18 @@ class RunViewModel @Inject constructor(private val repo: RunRepository, private 
     val access: StateFlow<LocationAccess> = location.access
     val setup = MutableStateFlow(RunSetup())
     val removed = MutableStateFlow<RunPlan?>(null)
+    /** Run, walk or ride for a start without a plan. A plan brings its own. */
+    val sport = MutableStateFlow(Sport.Run)
+    fun pick(s: Sport) { sport.value = s }
 
     fun located() = location.refresh()
-    fun prepare(plan: RunPlan?) { setup.value = RunSetup(plan, plan?.invited.orEmpty().filter { it.online }.map { it.id }.toSet(), settings.settings.value.shareRunsByDefault) }
+    fun prepare(plan: RunPlan?) { setup.value = RunSetup(plan, plan?.invited.orEmpty().filter { it.online }.map { it.id }.toSet(), settings.settings.value.shareRunsByDefault, plan?.sport ?: sport.value) }
     fun toggle(f: Friend) = setup.update { s -> s.copy(with = if (f.id in s.with) s.with - f.id else s.with + f.id) }
     fun share(on: Boolean) = setup.update { it.copy(share = on) }
 
     fun start() {
         val s = setup.value
-        repo.start(s.plan, friends.filter { it.id in s.with }, s.share)
+        repo.start(s.plan, friends.filter { it.id in s.with }, s.share, s.sport)
     }
 
     fun delete(plan: RunPlan) {
@@ -100,6 +104,7 @@ data class PlanState(
     val slot: Int = 6 * 12,
     val invited: Set<String> = emptySet(),
     val saved: Boolean = false,
+    val sport: Sport = Sport.Run,
 ) {
     val path: List<GeoPoint> get() = (route as? RouteState.Ready)?.route?.path.orEmpty()
     private val oneWay: Int? get() = (route as? RouteState.Ready)?.route?.meters
@@ -107,7 +112,7 @@ data class PlanState(
     val goalMeters: Int? get() = goalHalfKm?.let { it * 500 } ?: routeMeters
     val time: LocalTime get() = LocalTime.of(slot / 12, slot % 12 * 5)
     val startsAt: LocalDateTime? get() = date?.atTime(time)
-    val title: String get() = name.trim().ifEmpty { finish?.let { "Run to ${it.name}" } ?: "Run from ${start?.name ?: "here"}" }
+    val title: String get() = name.trim().ifEmpty { finish?.let { "${sport.label} to ${it.name}" } ?: "${sport.label} from ${start?.name ?: "here"}" }
     fun isPast(now: LocalDateTime = LocalDateTime.now()) = startsAt?.isBefore(now) == true
     val ready: Boolean get() = start != null && goalMeters != null && goalMeters != 0 && (finish == null || route is RouteState.Ready)
 }
@@ -212,7 +217,7 @@ class PlanRunViewModel @Inject constructor(
         }
         if (!quiet || state.value.route !is RouteState.Ready) state.update { it.copy(route = RouteState.Loading) }
         routing = viewModelScope.launch {
-            val found = quietly { places.route(from, to) }
+            val found = quietly { places.route(from, to, state.value.sport) }
             state.update { it.copy(route = if (found == null) RouteState.Failed else RouteState.Ready(found)) }
         }
     }
@@ -232,7 +237,14 @@ class PlanRunViewModel @Inject constructor(
         val path = if (s.roundTrip) s.path + s.path.reversed().drop(1) else s.path
         // "Your location" would mean somewhere else next week.
         val from = if (start.name == HERE) Place("where you planned it", coordinates(start.at), start.at) else start
-        return RunPlan(System.currentTimeMillis(), s.title.replace(HERE, "here"), from, s.finish, path, goal, s.startsAt, friends.filter { it.id in s.invited })
+        return RunPlan(System.currentTimeMillis(), s.title.replace(HERE, "here"), from, s.finish, path, goal, s.startsAt, friends.filter { it.id in s.invited }, s.sport)
+    }
+
+    /** Walks and runs follow footpaths; rides follow roads and cycle paths, so the route is asked for again. */
+    fun pick(sport: Sport) {
+        if (state.value.sport == sport) return
+        state.update { it.copy(sport = sport, saved = false) }
+        route()
     }
 
     fun save() {

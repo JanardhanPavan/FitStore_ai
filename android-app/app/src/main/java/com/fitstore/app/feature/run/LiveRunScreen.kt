@@ -47,6 +47,7 @@ import com.fitstore.app.core.domain.clock
 import com.fitstore.app.core.domain.distance
 import com.fitstore.app.core.domain.km
 import com.fitstore.app.core.domain.pace
+import com.fitstore.app.core.domain.paceOrSpeed
 import com.fitstore.app.core.model.LiveRun
 import com.fitstore.app.core.model.RunPhase
 import com.fitstore.app.navigation.Navigator
@@ -121,8 +122,8 @@ fun LiveRunScreen(go: Navigator, vm: LiveRunViewModel = hiltViewModel()) {
                 }
             }
             StatRow {
-                Stat(pace(r.currentPace), "Pace now", Modifier.weight(1f), unit = "/km")
-                Stat(pace(r.avgPace), "Average", Modifier.weight(1f), unit = "/km")
+                paceOrSpeed(r.sport, r.currentPace).let { (v, u) -> Stat(v, if (r.sport.showsSpeed) "Speed now" else "Pace now", Modifier.weight(1f), unit = u) }
+                paceOrSpeed(r.sport, r.avgPace).let { (v, u) -> Stat(v, "Average", Modifier.weight(1f), unit = u) }
                 Stat("${r.heartRate ?: "--"}", "Heart rate", Modifier.weight(1f), unit = "bpm", accent = c.danger)
             }
             r.friends.minByOrNull { abs((r.friendMeters[it.id] ?: 0f) - r.meters) }?.let { f ->

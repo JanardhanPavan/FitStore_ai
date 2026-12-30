@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fitstore.app.core.data.WearableRepository
 import com.fitstore.app.core.data.WorkoutRepository
+import com.fitstore.app.core.domain.WeekPlan
+import com.fitstore.app.core.domain.WeekPlanner
 import com.fitstore.app.core.model.Beat
 import com.fitstore.app.core.model.Equipment
 import com.fitstore.app.core.model.Exercise
@@ -13,7 +15,9 @@ import com.fitstore.app.core.model.SetEntry
 import com.fitstore.app.core.model.WorkoutPlan
 import com.fitstore.app.core.model.WorkoutSession
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.DayOfWeek
 import java.time.Duration
+import java.time.LocalDate
 import java.time.LocalDateTime
 import javax.inject.Inject
 import kotlinx.coroutines.Job
@@ -29,7 +33,13 @@ class TrainViewModel @Inject constructor(private val repo: WorkoutRepository) : 
     val coached: List<Exercise> = repo.exercises.filter { it.coached }
     val history: StateFlow<List<WorkoutSession>> = repo.history
     val active: StateFlow<WorkoutSession?> = repo.active
+    val week: StateFlow<WeekPlan> = repo.week
     fun start(plan: WorkoutPlan) = repo.start(plan)
+    fun setDay(day: DayOfWeek, muscles: Set<Muscle>) = repo.setDay(day, muscles)
+    fun today(): WorkoutPlan? = repo.planFor(LocalDate.now())
+    /** A workout for one muscle group or a mix, started from the Train tab. */
+    fun workoutFor(muscles: Set<Muscle>): WorkoutPlan? = WeekPlanner.workout(muscles, repo.exercises, LocalDate.now())
+    fun count(muscle: Muscle): Int = repo.exercises.count { it.muscle == muscle }
 }
 
 data class LibraryFilter(val query: String = "", val muscle: Muscle? = null, val noEquipment: Boolean = false)

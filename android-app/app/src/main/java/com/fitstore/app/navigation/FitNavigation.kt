@@ -52,6 +52,7 @@ import com.fitstore.app.feature.report.ReportScreen
 import com.fitstore.app.feature.run.LiveRunScreen
 import com.fitstore.app.feature.run.PlanRunScreen
 import com.fitstore.app.feature.run.RunScreen
+import com.fitstore.app.feature.run.RunShareScreen
 import com.fitstore.app.feature.run.RunSummaryScreen
 import com.fitstore.app.feature.store.CartScreen
 import com.fitstore.app.feature.store.CheckoutScreen
@@ -93,6 +94,7 @@ object Routes {
     fun coach(id: String) = "coach/$id"
     fun sessionReport(id: Long) = "session-report/$id"
     fun runSummary(id: Long) = "run-summary/$id"
+    fun runShare(id: Long) = "run-share/$id"
 }
 
 private val Tabs = listOf(
@@ -200,6 +202,7 @@ private fun NavGraphBuilder.graph(go: Navigator) {
     composable(Routes.LIVE_RUN) { LiveRunScreen(go) }
     composable(Routes.PLAN_RUN) { PlanRunScreen(go) }
     composable("run-summary/{id}") { RunSummaryScreen(go) }
+    composable("run-share/{id}") { RunShareScreen(go) }
 
     composable(Routes.FOOD) { FoodScreen(go) }
     composable(Routes.FOOD_ADD) { AddFoodScreen(go) }

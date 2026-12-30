@@ -13,6 +13,7 @@ import com.fitstore.app.core.model.Place
 import com.fitstore.app.core.model.RunPhase
 import com.fitstore.app.core.model.RunPlan
 import com.fitstore.app.core.model.RunRecord
+import com.fitstore.app.core.model.Sport
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.time.LocalDateTime
@@ -98,11 +99,11 @@ class LocalRunRepository @Inject constructor(
         }
     }
 
-    override fun start(plan: RunPlan?, friends: List<Friend>, share: Boolean) {
+    override fun start(plan: RunPlan?, friends: List<Friend>, share: Boolean, sport: Sport) {
         tracker = RunTracker()
         ranMs = 0
         live.value = LiveRun(
-            RunPhase.Running, title = plan?.title ?: "Open run", path = plan?.path.orEmpty(), goalMeters = plan?.goalMeters,
+            RunPhase.Running, sport = sport, title = plan?.title ?: "Open ${sport.verb}", path = plan?.path.orEmpty(), goalMeters = plan?.goalMeters,
             friends = friends, sharing = share && friends.isNotEmpty(), friendMeters = friends.associate { it.id to 0f },
         )
         record()
@@ -171,7 +172,7 @@ class LocalRunRepository @Inject constructor(
         if (r.phase == RunPhase.Idle || r.meters < 20f) return null
         val record = RunRecord(
             System.currentTimeMillis(), r.title, LocalDateTime.now().minusSeconds(r.seconds.toLong()), r.meters.roundToInt(), r.seconds, r.avgHeartRate, r.splits,
-            (r.meters / 1000 * account.profile.value.weightKg).toInt().coerceAtLeast(1), r.track, r.friends,
+            (r.meters / 1000 * account.profile.value.weightKg * r.sport.kcalPerKgKm).toInt().coerceAtLeast(1), r.track, r.friends, r.sport,
         )
         change { history.update { listOf(record) + it } }
         return record
@@ -183,11 +184,11 @@ object RunFile {
     fun write(plans: List<RunPlan>, runs: List<RunRecord>): String = JSONObject()
         .put("plans", JSONArray(plans.map { p ->
             JSONObject().put("id", p.id).put("title", p.title).put("start", place(p.start)).put("end", p.end?.let(::place)).put("path", line(p.path))
-                .put("goal", p.goalMeters).put("at", p.startsAt?.toString()).put("with", with(p.invited))
+                .put("goal", p.goalMeters).put("at", p.startsAt?.toString()).put("with", with(p.invited)).put("sport", p.sport.name)
         }))
         .put("runs", JSONArray(runs.map { r ->
             JSONObject().put("id", r.id).put("title", r.title).put("at", r.date.toString()).put("meters", r.meters).put("seconds", r.seconds).put("heart", r.avgHeartRate)
-                .put("splits", JSONArray(r.splits)).put("calories", r.calories).put("track", line(r.track)).put("with", with(r.withFriends))
+                .put("splits", JSONArray(r.splits)).put("calories", r.calories).put("track", line(r.track)).put("with", with(r.withFriends)).put("sport", r.sport.name)
         })).toString()
 
     fun read(text: String): Pair<List<RunPlan>, List<RunRecord>> {
@@ -195,20 +196,22 @@ object RunFile {
         val plans = json.getJSONArray("plans").objects().map { p ->
             RunPlan(
                 p.getLong("id"), p.getString("title"), place(p.getJSONObject("start")), p.optJSONObject("end")?.let(::place), points(p.getJSONArray("path")),
-                p.getInt("goal"), if (p.has("at")) LocalDateTime.parse(p.getString("at")) else null, friends(p.getJSONArray("with")),
+                p.getInt("goal"), if (p.has("at")) LocalDateTime.parse(p.getString("at")) else null, friends(p.getJSONArray("with")), sport(p),
             )
         }
         val runs = json.getJSONArray("runs").objects().map { r ->
             val splits = r.getJSONArray("splits")
             RunRecord(
                 r.getLong("id"), r.getString("title"), LocalDateTime.parse(r.getString("at")), r.getInt("meters"), r.getInt("seconds"), if (r.has("heart")) r.getInt("heart") else null,
-                List(splits.length()) { splits.getInt(it) }, r.getInt("calories"), points(r.getJSONArray("track")), friends(r.getJSONArray("with")),
+                List(splits.length()) { splits.getInt(it) }, r.getInt("calories"), points(r.getJSONArray("track")), friends(r.getJSONArray("with")), sport(r),
             )
         }
         return plans to runs
     }
 
     private fun JSONArray.objects() = List(length()) { getJSONObject(it) }
+    /** Files from before 0.1.8 have only runs. */
+    private fun sport(o: JSONObject) = Sport.entries.find { it.name == o.optString("sport") } ?: Sport.Run
     private fun with(friends: List<Friend>) = JSONArray(friends.map { it.id })
     private fun friends(ids: JSONArray) = List(ids.length()) { ids.getString(it) }.mapNotNull { id -> SampleFriends.find { it.id == id } }
     private fun line(path: List<GeoPoint>) = JSONArray(path.flatMap { listOf(it.lat, it.lon) })

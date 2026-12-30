@@ -119,7 +119,7 @@ class AppWalkTest {
         see("Your goal body at 73 kg")
         snap("03b-goal-body")
         tap("Start with this plan")
-        see("Next workout")
+        see("Today's workout")
     }
 
     /** Lets timers inside the app run on. */
@@ -229,16 +229,27 @@ class AppWalkTest {
         tap("Later")
         back()
         back()
-        see("Next workout")
+        see("Today's workout")
         rule.onAllNodes(hasText("FitStore 9.0.0 is out")).assertCountEquals(0)
     }
 
     @Test
     fun workouts() {
         snap("04-home")
+        see("Plan your week")
         tap("Train")
-        see("Workouts")
+        see("Your week")
         snap("05-train")
+        // Today becomes chest and triceps, and Home shows it.
+        val today = java.time.LocalDate.now().dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
+        tap(today)
+        tap("Chest and triceps")
+        snap("05b-day-sheet")
+        tap("Done")
+        see("See today's workout")
+        tap("Home")
+        see("Chest and triceps")
+        tap("Train")
         tap("Lower body strength")
         snap("06-plan-sheet")
         tap("Start lower body strength")
@@ -381,7 +392,7 @@ class AppWalkTest {
         for (old in listOf("Lake loop", "Park sprint", "Hill climb", "Easy evening", "Sunrise at the lake")) rule.onAllNodes(hasText(old, substring = true)).assertCountEquals(0)
         pass(2_000)
         snap("15-run")
-        tap(hasText("Plan a run"))
+        tap(hasText("Plan a route"))
         // The start is the live location, without doing anything.
         see("Your location")
         snap("16-plan-empty")
@@ -438,7 +449,7 @@ class AppWalkTest {
     fun tapTheMapForBothEnds() {
         allowLocation()
         tap("Run")
-        tap(hasText("Plan a run"))
+        tap(hasText("Plan a route"))
         see("Your location")
         val map = rule.onNode(hasContentDescription("Map. Tap a spot", substring = true))
         map.performTouchInput { click(Offset(width * 0.7f, height * 0.42f)) }
@@ -491,7 +502,7 @@ class AppWalkTest {
     @Test
     fun runWithoutLocation() {
         tap("Run")
-        tap("Plan a run")
+        tap("Plan a route")
         see("Choose a start")
         snap("16i-no-location")
         back()
@@ -503,7 +514,7 @@ class AppWalkTest {
     @Test
     fun food() {
         tap("Food")
-        see("Breakfast")
+        see("Nothing logged yet")
         snap("20-food")
         tap("Add food")
         rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("dal")
@@ -524,7 +535,7 @@ class AppWalkTest {
     @Test
     fun shopping() {
         tap("Store")
-        see("Picked from your week")
+        see("Everything")
         snap("24-store")
         tap("Whey Protein 1kg")
         see("24 g protein per scoop")
@@ -567,9 +578,9 @@ class AppWalkTest {
         snap("35-report")
         back()
         back()
-        see("Next workout")
+        see("Today's workout")
         snap("04-home")
-        for ((tab, look) in listOf("Train" to "Workouts", "Run" to "Your plans", "Food" to "Breakfast", "Store" to "Everything")) {
+        for ((tab, look) in listOf("Train" to "Your week", "Run" to "Your plans", "Food" to "Nothing logged yet", "Store" to "Everything")) {
             tap(tab)
             see(look)
             snap("tab-${tab.lowercase()}")

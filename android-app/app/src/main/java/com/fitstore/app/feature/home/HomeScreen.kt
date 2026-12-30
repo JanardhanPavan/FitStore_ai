@@ -32,6 +32,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewModelScope
 import com.fitstore.app.core.data.AccountRepository
+import com.fitstore.app.core.designsystem.ButtonKind
+import com.fitstore.app.core.domain.WeekPlanner
+import com.fitstore.app.core.data.AppRefresher
 import com.fitstore.app.core.data.CatalogRepository
 import com.fitstore.app.core.data.FoodRepository
 import com.fitstore.app.core.data.HealthRepository
@@ -100,9 +103,13 @@ data class HomeState(
     val food: FoodDay,
     val health: DayHealth,
     val report: WeeklyReport,
-    val plan: WorkoutPlan,
+    /** Today's workout from the week plan. Null on a rest day or before the week is planned. */
+    val plan: WorkoutPlan?,
     val activeSession: WorkoutSession?,
     val order: Order?,
+    val weekPlanned: Boolean = false,
+    /** The next training day after a rest day, such as "Back and biceps on Thursday". */
+    val nextUp: String? = null,
 ) {
     val burnedToday: Int get() = report.days.last().burned
 }
@@ -117,21 +124,23 @@ class HomeViewModel @Inject constructor(
     private val health: HealthRepository,
     catalog: CatalogRepository,
     watch: WearableRepository,
+    refresher: AppRefresher,
 ) : ViewModel() {
     /** Live from a connected watch, band or strap. */
     val beat: StateFlow<Beat?> = watch.heartRate
     private val training = combine(workouts.history, workouts.active, runs.history) { h, a, r -> Triple(h, a, r) }
+    // A new tick after a pull or when the app comes back, so "today" moves on after midnight.
+    private val health2 = combine(health.today, workouts.week, refresher.ticks) { h, w, _ -> h to w }
     private val products = flow { emit(emptyList<Product>()); emit(catalog.products()) }
 
-    val state: StateFlow<HomeState?> = combine(account.profile, combine(food.days, products, ::Pair), training, orders.orders, health.today) { profile, (days, list), (history, active, runList), allOrders, health ->
+    val state: StateFlow<HomeState?> = combine(account.profile, combine(food.days, products, ::Pair), training, orders.orders, health2) { profile, (days, list), (history, active, runList), allOrders, (health, week) ->
         val today = LocalDate.now()
-        val last = history.firstOrNull()?.name
-        // Rotate: suggest the plan after the one done last.
-        val next = workouts.plans[(workouts.plans.indexOfFirst { it.name == last } + 1) % workouts.plans.size]
+        val next = (1..7L).map { today.plusDays(it) }.firstOrNull { !week[it.dayOfWeek].isNullOrEmpty() }
         HomeState(
             profile, days.on(today), health,
             WeeklyReportBuilder.build(today, profile, history, runList, days, list),
-            next, active, allOrders.find { it.isActive },
+            workouts.planFor(today), active, allOrders.find { it.isActive }, week.isNotEmpty(),
+            next?.let { "${WeekPlanner.name(week.getValue(it.dayOfWeek))} on ${it.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)}" },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -187,7 +196,7 @@ fun HomeScreen(go: Navigator, vm: HomeViewModel = hiltViewModel(), updates: Upda
             }
         }
         item(key = "today") { TodayCard(s, go) }
-        item(key = "plan") { PlanCard(s, go) { vm.start(s.plan); go.to(Routes.SESSION) } }
+        item(key = "plan") { PlanCard(s, go) { s.plan?.let(vm::start); go.to(Routes.SESSION) } }
         item(key = "body") {
             Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
                 GlassCard(Modifier.weight(1f), onClick = { go.to(Routes.HEALTH) }) {
@@ -273,24 +282,33 @@ private fun RingLegend(label: String, value: String, goal: String, color: Color,
 @Composable
 private fun PlanCard(s: HomeState, go: Navigator, onStart: () -> Unit) {
     val active = s.activeSession
+    val plan = s.plan
     CompositionLocalProvider(LocalPillar provides Pillar.Train) {
         GlassCard(tint = Fit.accent.copy(alpha = 0.10f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(if (active != null) "Workout in progress" else "Next workout", style = Fit.type.labelMedium, color = Fit.accent)
-                    Text(active?.name ?: s.plan.name, style = Fit.type.headlineMedium, color = Fit.colors.text)
+                    Text(if (active != null) "Workout in progress" else "Today's workout", style = Fit.type.labelMedium, color = Fit.accent)
                     Text(
-                        if (active != null) "${active.setsDone} of ${active.setsTotal} sets done" else "${s.plan.exercises.size} exercises, about ${s.plan.minutes} min",
+                        active?.name ?: plan?.name ?: if (s.weekPlanned) "Rest day" else "Plan your week",
+                        style = Fit.type.headlineMedium, color = Fit.colors.text,
+                    )
+                    Text(
+                        when {
+                            active != null -> "${active.setsDone} of ${active.setsTotal} sets done"
+                            plan != null -> "${plan.exercises.size} exercises, about ${plan.minutes} min. ${plan.exercises.take(3).joinToString(", ") { it.exercise.name }}"
+                            s.weekPlanned -> s.nextUp?.let { "Recover today. Next: $it." } ?: "Recover today."
+                            else -> "Choose what you train each day, like chest and triceps or back and biceps."
+                        },
                         style = Fit.type.bodyMedium, color = Fit.colors.textMuted,
                     )
                 }
-                PoseFigure(active?.exercises?.first()?.exercise ?: s.plan.exercises.first().exercise, Modifier.size(92.dp), name = "the first exercise")
+                (active?.exercises?.first()?.exercise ?: plan?.exercises?.first()?.exercise)?.let { PoseFigure(it, Modifier.size(92.dp), name = "the first exercise") }
             }
-            GlassButton(
-                if (active != null) "Continue workout" else "Start workout",
-                { if (active != null) go.to(Routes.SESSION) else onStart() },
-                Modifier.fillMaxWidth(), icon = FitIcons.Play,
-            )
+            when {
+                active != null -> GlassButton("Continue workout", { go.to(Routes.SESSION) }, Modifier.fillMaxWidth(), icon = FitIcons.Play)
+                plan != null -> GlassButton("Start workout", onStart, Modifier.fillMaxWidth(), icon = FitIcons.Play)
+                else -> GlassButton(if (s.weekPlanned) "Change my week" else "Plan my week", { go.tab(Routes.TRAIN) }, Modifier.fillMaxWidth(), ButtonKind.Glass)
+            }
         }
     }
 }

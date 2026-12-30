@@ -59,3 +59,7 @@ fun greeting(now: LocalTime = LocalTime.now()): String = when (now.hour) {
     in 12..16 -> "Good afternoon"
     else -> "Good evening"
 }
+
+/** Pace for runs and walks ("5:42 /km"), speed for rides ("22.7 km/h"), as a value and a unit. */
+fun paceOrSpeed(sport: com.fitstore.app.core.model.Sport, secPerKm: Int): Pair<String, String> =
+    if (sport.showsSpeed) (if (secPerKm <= 0) "--" else String.format(Locale.US, "%.1f", 3600f / secPerKm)) to "km/h" else pace(secPerKm) to "/km"

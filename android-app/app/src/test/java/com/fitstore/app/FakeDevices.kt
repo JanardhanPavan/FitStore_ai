@@ -14,6 +14,7 @@ import com.fitstore.app.core.model.DayHealth
 import com.fitstore.app.core.model.DeviceKind
 import com.fitstore.app.core.model.Fix
 import com.fitstore.app.core.model.GeoPoint
+import com.fitstore.app.core.model.Sport
 import com.fitstore.app.core.model.HealthAccess
 import com.fitstore.app.core.model.HealthData
 import com.fitstore.app.core.model.HealthLink
@@ -124,7 +125,7 @@ class FakePlaces @Inject constructor() : PlacesRepository {
 
     override suspend fun search(query: String, near: GeoPoint?): List<Place> { check(); return all.filter { it.name.contains(query, ignoreCase = true) } }
     override suspend fun nameOf(at: GeoPoint): Place? { check(); return Place("Laad Bazaar", "Hyderabad", at) }
-    override suspend fun route(from: GeoPoint, to: GeoPoint): WalkRoute {
+    override suspend fun route(from: GeoPoint, to: GeoPoint, sport: Sport): WalkRoute {
         check()
         val corner = GeoPoint(from.lat, to.lon + 0.004)
         val path = listOf(from, corner, to)

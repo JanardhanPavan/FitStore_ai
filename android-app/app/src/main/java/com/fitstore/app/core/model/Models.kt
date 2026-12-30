@@ -166,11 +166,11 @@ data class Order(
 
 // Training ----------------------------------------------------------------------------------------
 
-enum class Muscle(val label: String) { Chest("Chest"), Back("Back"), Legs("Legs"), Glutes("Glutes"), Shoulders("Shoulders"), Arms("Arms"), Core("Core") }
+enum class Muscle(val label: String) { Chest("Chest"), Back("Back"), Shoulders("Shoulders"), Biceps("Biceps"), Triceps("Triceps"), Legs("Legs"), Glutes("Glutes"), Core("Core") }
 
 enum class Equipment(val label: String) { None("No equipment"), Dumbbells("Dumbbells"), Barbell("Barbell"), Bands("Bands"), Bar("Pull-up bar") }
 
-enum class Motion { Squat, PushUp, Lunge, Curl, Plank, Press, FloorPress, Row, Deadlift, PullUp, Bridge, Raise }
+enum class Motion { Squat, PushUp, Lunge, Curl, Plank, Press, FloorPress, Row, Deadlift, PullUp, Bridge, Raise, Extension, Crunch }
 
 @Immutable
 data class Exercise(
@@ -275,6 +275,13 @@ data class WalkRoute(val path: List<GeoPoint>, val meters: Int, val direct: Bool
 data class Friend(val id: String, val name: String, val initials: String, val colorHex: Long, val paceSecPerKm: Int, val online: Boolean)
 
 /** A run someone planned. [end] is null when only a distance was set, and [startsAt] is null for any time. */
+/** What the person does on a route. Rides show speed instead of pace. Calories per kg per km are rough averages. */
+enum class Sport(val label: String, val verb: String, val kcalPerKgKm: Float, val showsSpeed: Boolean) {
+    Run("Run", "run", 1.0f, false),
+    Walk("Walk", "walk", 0.55f, false),
+    Ride("Ride", "ride", 0.3f, true),
+}
+
 @Immutable
 data class RunPlan(
     val id: Long,
@@ -285,10 +292,11 @@ data class RunPlan(
     val goalMeters: Int,
     val startsAt: LocalDateTime?,
     val invited: List<Friend> = emptyList(),
+    val sport: Sport = Sport.Run,
 )
 
 @Immutable
-data class RunRecord(val id: Long, val title: String, val date: LocalDateTime, val meters: Int, val seconds: Int, val avgHeartRate: Int?, val splits: List<Int>, val calories: Int, val track: List<GeoPoint> = emptyList(), val withFriends: List<Friend> = emptyList()) {
+data class RunRecord(val id: Long, val title: String, val date: LocalDateTime, val meters: Int, val seconds: Int, val avgHeartRate: Int?, val splits: List<Int>, val calories: Int, val track: List<GeoPoint> = emptyList(), val withFriends: List<Friend> = emptyList(), val sport: Sport = Sport.Run) {
     val paceSecPerKm: Int get() = if (meters < 10) 0 else (seconds * 1000L / meters).toInt()
 }
 
@@ -297,6 +305,7 @@ enum class RunPhase { Idle, Running, Paused }
 @Immutable
 data class LiveRun(
     val phase: RunPhase = RunPhase.Idle,
+    val sport: Sport = Sport.Run,
     val title: String = "",
     /** The planned route, or empty for a run without a plan. */
     val path: List<GeoPoint> = emptyList(),

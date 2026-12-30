@@ -6,6 +6,7 @@ import android.location.Geocoder
 import com.fitstore.app.core.domain.OpenMaps
 import com.fitstore.app.core.domain.metersBetween
 import com.fitstore.app.core.model.GeoPoint
+import com.fitstore.app.core.model.Sport
 import com.fitstore.app.core.model.Place
 import com.fitstore.app.core.model.WalkRoute
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -46,8 +47,8 @@ class OpenPlacesRepository @Inject constructor(@param:ApplicationContext private
         { builtIn { getFromLocation(at.lat, at.lon, 1) } },
     ).firstOrNull()
 
-    override suspend fun route(from: GeoPoint, to: GeoPoint): WalkRoute =
-        OpenMaps.route(get(OpenMaps.routeUrl(from, to), router)) ?: WalkRoute(listOf(from, to), metersBetween(from, to).roundToInt(), direct = true)
+    override suspend fun route(from: GeoPoint, to: GeoPoint, sport: Sport): WalkRoute =
+        OpenMaps.route(get(OpenMaps.routeUrl(from, to, sport), router)) ?: WalkRoute(listOf(from, to), metersBetween(from, to).roundToInt(), direct = true)
 
     /** Asks both at the same time, so a slow first answer does not add to the second. Throws only when both fail. */
     private suspend fun firstOf(first: suspend () -> List<Place>, second: suspend () -> List<Place>): List<Place> = supervisorScope {

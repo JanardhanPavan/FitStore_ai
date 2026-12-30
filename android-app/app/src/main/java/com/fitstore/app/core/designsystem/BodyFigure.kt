@@ -135,7 +135,8 @@ class StandingBody(private val p: Physique) {
     internal fun muscles(back: Boolean): List<Spot> {
         val armTurn = along(armTop, elbow)
         val shoulderCap = pairOf(Muscle.Shoulders, oval(lerp(armTop, elbow, 0.10f) + Offset(p.arm * 0.06f, 0f), p.arm * 1.02f, 0.066f, armTurn))
-        val upperArm = pairOf(Muscle.Arms, oval(lerp(armTop, elbow, 0.62f), p.arm * 0.74f, 0.092f, armTurn))
+        // The biceps faces forward and the triceps backward, so the same spot means one or the other.
+        val upperArm = pairOf(if (back) Muscle.Triceps else Muscle.Biceps, oval(lerp(armTop, elbow, 0.62f), p.arm * 0.74f, 0.092f, armTurn))
         val thighTurn = along(hip, knee)
         val c = p.chest
         return if (!back) {

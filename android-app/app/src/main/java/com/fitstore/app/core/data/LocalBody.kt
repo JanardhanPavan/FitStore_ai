@@ -66,7 +66,10 @@ class LocalBodyRepository @Inject constructor(@ApplicationContext context: Conte
         return BodyRecord(List(days.length()) { i ->
             val d = days.getJSONObject(i)
             val sets = d.getJSONObject("sets")
-            TrainedDay(LocalDate.parse(d.getString("date")), Muscle.entries.filter { sets.has(it.name) }.associateWith { sets.getDouble(it.name).toFloat() })
+            val known = Muscle.entries.filter { sets.has(it.name) }.associateWith { sets.getDouble(it.name).toFloat() }
+            // Before 0.1.8 biceps and triceps were saved together as arms.
+            val arms = if (sets.has("Arms")) sets.getDouble("Arms").toFloat() else 0f
+            TrainedDay(LocalDate.parse(d.getString("date")), if (arms > 0f) known + mapOf(Muscle.Biceps to arms, Muscle.Triceps to arms) else known)
         })
     }
 }
