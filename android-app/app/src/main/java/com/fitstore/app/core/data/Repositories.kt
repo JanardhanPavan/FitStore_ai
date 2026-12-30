@@ -152,6 +152,8 @@ interface WearableRepository {
     val last: StateFlow<Wearable?>
     fun scan()
     fun connect(device: Wearable)
+    /** Connects to [last] by itself when the app opens, if Bluetooth allows it. Says nothing when it can't. */
+    fun resume()
     fun disconnect()
     fun forget()
 }

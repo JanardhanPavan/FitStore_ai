@@ -19,6 +19,7 @@ import com.fitstore.app.core.data.BodyRepository
 import com.fitstore.app.core.data.HealthRepository
 import com.fitstore.app.core.data.LocationRepository
 import com.fitstore.app.core.data.RunRepository
+import com.fitstore.app.core.data.WearableRepository
 import com.fitstore.app.core.data.SettingsRepository
 import com.fitstore.app.core.data.ThemeChoice
 import com.fitstore.app.core.data.UpdateRepository
@@ -40,12 +41,15 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var health: HealthRepository
     @Inject lateinit var location: LocationRepository
     @Inject lateinit var runs: RunRepository
+    @Inject lateinit var watch: WearableRepository
 
     override fun onStart() {
         super.onStart()
         updates.check()
         health.refresh()
         location.refresh()
+        // The watch used last time starts sending its heart rate without a tap.
+        watch.resume()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

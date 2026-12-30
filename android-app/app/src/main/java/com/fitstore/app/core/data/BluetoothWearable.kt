@@ -83,6 +83,8 @@ class BluetoothWearableRepository @Inject constructor(
     private var gatt: BluetoothGatt? = null
     private var timer: Job? = null
     private var stale: Job? = null
+    /** True while connecting by itself at the start, so a failure there shows no error. */
+    private var quiet = false
 
     private fun allowed(): Boolean {
         // Either location permission shows up as allowed on old phones, but only the fine one finds devices from Android 10.
@@ -126,6 +128,7 @@ class BluetoothWearableRepository @Inject constructor(
     }
 
     override fun scan() {
+        quiet = false
         close()
         problem()?.let { return stop(it) }
         state.value = WearableState.Scanning()
@@ -166,26 +169,50 @@ class BluetoothWearableRepository @Inject constructor(
             .filter { runCatching { it.type }.getOrNull() in setOf(BluetoothDevice.DEVICE_TYPE_LE, BluetoothDevice.DEVICE_TYPE_DUAL) }
         return (connected + bonded).distinctBy { it.address }.mapNotNull { d ->
             val name = runCatching { d.name }.getOrNull()?.takeIf(String::isNotBlank) ?: return@mapNotNull null
-            Wearable(d.address, name, HeartRate.kindOf(name), live = false, paired = true)
-        }.filter { it.kind != DeviceKind.Other }
+            val major = runCatching { d.bluetoothClass?.majorDeviceClass }.getOrNull()
+            val kind = HeartRate.classify(name, major = major) ?: return@mapNotNull null
+            Wearable(d.address, name, kind, live = false, paired = true)
+        }
     }
 
     private fun found(result: ScanResult) {
         val now = state.value as? WearableState.Scanning ?: return
         val live = result.scanRecord?.serviceUuids?.any { it.uuid == HeartRateService } == true
         val name = result.scanRecord?.deviceName?.takeIf(String::isNotBlank) ?: runCatching { result.device.name }.getOrNull()?.takeIf(String::isNotBlank)
-        // Nameless devices are mostly phones, TVs and tags. Keep them only when they share heart rate.
-        if (name == null && !live) return
         val old = now.devices.find { it.id == result.device.address }
         if (old != null && (name == null || name == old.name) && (!live || old.live) && old.signal != null) return
+        val known = name ?: old?.name
+        // Only watches, bands and heart rate straps. Earbuds, phones, laptops and nameless gadgets are left out.
+        val kind = HeartRate.classify(known, appearance(result), live = live || old?.live == true) ?: return
         val device = Wearable(
-            result.device.address, name ?: old?.name ?: "Heart rate device", HeartRate.kindOf(name ?: old?.name.orEmpty()),
+            result.device.address, known ?: "Heart rate device", kind,
             live = live || old?.live == true, paired = old?.paired == true, signal = result.rssi,
         )
         state.value = WearableState.Scanning(if (old == null) now.devices + device else now.devices.map { if (it.id == device.id) device else it })
     }
 
+    /** The appearance a device announces (advertising type 0x19), if it does. */
+    private fun appearance(result: ScanResult): Int? {
+        val bytes = result.scanRecord?.bytes ?: return null
+        var i = 0
+        while (i < bytes.size) {
+            val length = bytes[i].toInt() and 0xFF
+            if (length == 0 || i + length >= bytes.size) return null
+            if ((bytes[i + 1].toInt() and 0xFF) == 0x19 && length >= 3) return (bytes[i + 2].toInt() and 0xFF) or ((bytes[i + 3].toInt() and 0xFF) shl 8)
+            i += length + 1
+        }
+        return null
+    }
+
+    override fun resume() {
+        val device = last.value ?: return
+        if (state.value !is WearableState.None || problem() != null) return
+        quiet = true
+        open(device, again = true)
+    }
+
     override fun connect(device: Wearable) {
+        quiet = false
         close()
         problem()?.let { return stop(it) }
         open(device, again = false)
@@ -202,11 +229,14 @@ class BluetoothWearableRepository @Inject constructor(
         timer?.cancel()
         timer = scope.launch {
             delay(if (again) RETURN_MS else CONNECT_MS)
-            stop(WearableProblem.CouldNotConnect)
+            stop(if (quiet) null else WearableProblem.CouldNotConnect)
         }
     }
 
-    override fun disconnect() = stop(null)
+    override fun disconnect() {
+        quiet = false
+        stop(null)
+    }
 
     override fun forget() {
         stop(null)
@@ -216,6 +246,7 @@ class BluetoothWearableRepository @Inject constructor(
 
     private fun ready(device: Wearable) {
         timer?.cancel()
+        quiet = false
         state.value = WearableState.Connected(device)
         last.value = device.copy(battery = null)
         prefs.edit { putString("id", device.id); putString("name", device.name); putString("kind", device.kind.name) }

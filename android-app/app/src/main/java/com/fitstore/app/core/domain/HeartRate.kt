@@ -17,12 +17,43 @@ object HeartRate {
         return bpm.takeIf { it in 25..250 }
     }
 
+    /**
+     * What a nearby device is, or null when it is not worn for fitness (earbuds, phones, laptops, TVs). [appearance] is
+     * what the device announces about itself, [major] its Bluetooth class once paired. Both are often missing, so the name
+     * decides the rest. [live] devices share heart rate, so they count even with a name that says nothing.
+     */
+    fun classify(name: String?, appearance: Int? = null, major: Int? = null, live: Boolean = false): DeviceKind? {
+        // Appearance categories from the Bluetooth assigned numbers: phone 1, computer 2, watch 3, heart rate sensor 13,
+        // audio 33 to 37, outdoor sports watch 81.
+        when (appearance?.shr(6)) {
+            1, 2, in 33..37 -> return null
+            3, 81 -> return DeviceKind.Watch
+            13 -> return DeviceKind.Strap
+        }
+        // Bluetooth classes: computer 0x100, phone 0x200, audio 0x400, wearable 0x700, health 0x900.
+        when (major) {
+            0x100, 0x200, 0x400 -> return null
+        }
+        val n = name.orEmpty().lowercase()
+        if (OtherThings.any { it in n }) return null
+        val kind = kindOf(n)
+        return when {
+            kind != DeviceKind.Other -> kind
+            major == 0x700 -> DeviceKind.Watch
+            live -> DeviceKind.Strap
+            major == 0x900 -> DeviceKind.Band
+            else -> null
+        }
+    }
+
+    private val OtherThings = listOf("bud", "airdopes", "pods", "headphone", "headset", "speaker", "soundbar", " tv", "nirvana", "rockerz", "phone", "laptop", "keyboard", "mouse")
+
     /** Bluetooth does not say what a device looks like, so this goes by its name. */
     fun kindOf(name: String): DeviceKind {
         val n = name.lowercase()
         fun has(vararg words: String) = words.any { it in n }
         return when {
-            has("bud", "airdopes", "pods", "headphone", "headset", "speaker", "soundbar", " tv", "nirvana", "rockerz") -> DeviceKind.Other
+            OtherThings.any { it in n } -> DeviceKind.Other
             has("strap", "hrm", "polar h", "tickr", "chest", "heart rate") -> DeviceKind.Strap
             has("watch", "gear s", "versa", "sense", "colorfit", "forerunner", "fenix", "venu", "vivoactive", "instinct", "epix", "amazfit", "gts", "gtr", "bip", "t-rex", "suunto", "coros", "pace") -> DeviceKind.Watch
             has("band", "mi smart", "vivosmart", "whoop", "charge", "inspire") -> DeviceKind.Band

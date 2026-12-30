@@ -152,7 +152,7 @@ fun HomeScreen(go: Navigator, vm: HomeViewModel = hiltViewModel(), updates: Upda
         owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 vm.refreshHealth()
-                delay(60_000)
+                delay(15_000)
             }
         }
     }

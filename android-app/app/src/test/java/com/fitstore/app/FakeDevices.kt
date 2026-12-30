@@ -72,6 +72,8 @@ class FakeWearables @Inject constructor(@param:AppScope private val scope: Corou
         }
     }
 
+    override fun resume() = Unit
+
     override fun disconnect() {
         job?.cancel()
         heartRate.value = null

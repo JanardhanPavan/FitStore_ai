@@ -78,7 +78,8 @@ import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 
 private const val HEALTH_CONNECT = "com.google.android.apps.healthdata"
-private const val REFRESH_MS = 60_000L
+/** Watch apps sync often, so Health Connect is read again this often while the screen is open. */
+private const val REFRESH_MS = 15_000L
 
 @HiltViewModel
 class HealthViewModel @Inject constructor(val watch: WearableRepository, val health: HealthRepository) : ViewModel() {
@@ -241,7 +242,8 @@ fun HealthScreen(go: Navigator, vm: HealthViewModel = hiltViewModel()) {
                     }
                     ProgressLine((today.steps ?: 0) / 10_000f)
                     StatRow {
-                        Stat("${today.latestHeartRate ?: "--"}", today.latestHeartRateAt?.let { "Heart rate, ${timeOf(it)}" } ?: "Heart rate", Modifier.weight(1f), unit = "bpm")
+                        val now = beats.lastOrNull()
+                        Stat("${now ?: today.latestHeartRate ?: "--"}", if (now != null) "Heart rate now" else today.latestHeartRateAt?.let { "Heart rate, ${timeOf(it)}" } ?: "Heart rate", Modifier.weight(1f), unit = "bpm")
                         Stat("${today.restingHeartRate ?: "--"}", "Resting", Modifier.weight(1.3f), unit = "bpm")
                     }
                     if (today == DayHealth()) Text("Nothing has arrived yet. Open your watch's app, let it sync, and check that it may write to Health Connect.", style = Fit.type.bodyMedium, color = Fit.colors.textMuted)

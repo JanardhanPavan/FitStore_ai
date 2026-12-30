@@ -82,6 +82,21 @@ class WatchTest {
         assertEquals(DeviceKind.Other, HeartRate.kindOf("OnePlus Buds 3"))
     }
 
+    @Test
+    fun `only watches, bands and straps are listed`() {
+        assertEquals(DeviceKind.Watch, HeartRate.classify("Noise ColorFit Pro 5"))
+        assertEquals(DeviceKind.Band, HeartRate.classify("Xiaomi Smart Band 9"))
+        assertEquals(null, HeartRate.classify("boAt Airdopes 141"))
+        assertEquals(null, HeartRate.classify("Galaxy S24", major = 0x200))
+        assertEquals(null, HeartRate.classify(null))
+        assertEquals(null, HeartRate.classify("[TV] Samsung"))
+        // A phone that calls itself a watch in its announcement still counts by what it announces.
+        assertEquals(null, HeartRate.classify("Pixel Watch helper", appearance = 0x0040))
+        assertEquals(DeviceKind.Watch, HeartRate.classify("GW5", appearance = 0x00C1))
+        assertEquals(DeviceKind.Watch, HeartRate.classify("XR-22", major = 0x700))
+        assertEquals(DeviceKind.Strap, HeartRate.classify(null, live = true))
+    }
+
     private fun allow() {
         shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.ACCESS_FINE_LOCATION)
         shadowOf(app.packageManager).setSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE, true)
