@@ -32,7 +32,6 @@ import com.fitstore.app.core.data.AuthStep
 import com.fitstore.app.core.designsystem.Fit
 import com.fitstore.app.core.designsystem.FitIcons
 import com.fitstore.app.core.designsystem.GlassTabBar
-import com.fitstore.app.core.designsystem.LocalBackdrop
 import com.fitstore.app.core.designsystem.LocalOverlayState
 import com.fitstore.app.core.designsystem.LocalPillar
 import com.fitstore.app.core.designsystem.OverlayState
@@ -68,8 +67,6 @@ import com.fitstore.app.feature.train.SessionReportScreen
 import com.fitstore.app.feature.train.SessionScreen
 import com.fitstore.app.feature.train.TrainScreen
 import com.fitstore.app.feature.welcome.WelcomeFlow
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 object Routes {
     const val HOME = "home"
@@ -149,14 +146,13 @@ private fun MainApp() {
     val go = remember(nav) { Navigator(nav) }
     val entry by nav.currentBackStackEntryAsState()
     val overlays = remember { OverlayState() }
-    val backdrop = rememberLayerBackdrop()
     val tab = Tabs.indexOfFirst { it.first == entry?.destination?.route }
 
     val taps = remember { Taps() }
     val unfolding = remember { Unfolding() }
     CompositionLocalProvider(LocalOverlayState provides overlays, LocalTaps provides taps, LocalUnfolding provides unfolding) {
         Box(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize().layerBackdrop(backdrop).background(Fit.colors.ink)) {
+            Box(Modifier.fillMaxSize().background(Fit.colors.ink)) {
                 NavHost(
                     nav,
                     startDestination = Routes.HOME,
@@ -184,7 +180,7 @@ private fun MainApp() {
                 enter = slideInVertically { it } + fadeIn(),
                 exit = slideOutVertically { it } + fadeOut(),
             ) {
-                CompositionLocalProvider(LocalBackdrop provides backdrop, LocalPillar provides Tabs[shown[0]].second.pillar) {
+                CompositionLocalProvider(LocalPillar provides Tabs[shown[0]].second.pillar) {
                     GlassTabBar(
                         Tabs.map { it.second },
                         shown[0],

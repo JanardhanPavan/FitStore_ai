@@ -10,18 +10,14 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -90,8 +86,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 /** Counts open sheets so the tab bar can move out of their way. */
 @Stable
@@ -108,8 +102,7 @@ val TabBarClearance = 96.dp
 val ContentMaxWidth = 640.dp
 
 /**
- * Every screen starts here. Content is captured into a backdrop, so the header buttons, the bottom
- * action and any sheet blur what is really behind them.
+ * Every screen starts here. The header buttons, the bottom action and any sheet float over the content.
  */
 /** What pulling a tab down does: reads the watch, Health Connect and the rest again. Null turns pulling off. */
 val LocalRefresh = staticCompositionLocalOf<(() -> Unit)?> { null }
@@ -200,10 +193,10 @@ fun FitScreen(
     }
 }
 
-/** How far each open sheet of this screen has opened, from 0 to 1. */
-private val LocalStageDepth = staticCompositionLocalOf { mutableStateListOf<Animatable<Float, AnimationVector1D>>() }
+/** How many sheets of this screen are on show. */
+private val LocalOpenSheets = staticCompositionLocalOf { mutableIntStateOf(0) }
 
-/** Three layers: [behind] is what glass can see, [front] holds the glass, [overlay] holds the sheets. */
+/** Three layers: [behind] is the content, [front] floats over it, [overlay] holds the sheets. */
 @Composable
 fun GlassStage(
     pillar: Pillar,
@@ -211,26 +204,16 @@ fun GlassStage(
     overlay: @Composable BoxScope.() -> Unit = {},
     front: @Composable BoxScope.() -> Unit,
 ) {
-    val backdrop = rememberLayerBackdrop()
-    val depth = remember { mutableStateListOf<Animatable<Float, AnimationVector1D>>() }
-    val blurs = LocalGlassTier.current == GlassTier.Refract
-    CompositionLocalProvider(LocalPillar provides pillar, LocalContentColor provides Fit.colors.text, LocalStageDepth provides depth) {
+    val open = remember { mutableIntStateOf(0) }
+    CompositionLocalProvider(LocalPillar provides pillar, LocalContentColor provides Fit.colors.text, LocalOpenSheets provides open) {
         Box(Modifier.fillMaxSize()) {
-            // The screen goes out of focus while a sheet is open.
-            val focus = Modifier.graphicsLayer {
-                val far = depth.maxOfOrNull { it.value }?.coerceIn(0f, 1f) ?: 0f
-                val radius = 7.dp.toPx() * far
-                renderEffect = if (blurs && radius > 0.5f) BlurEffect(radius, radius, TileMode.Clamp) else null
-            }
             // Screen readers stay inside the open sheet.
-            Box(Modifier.fillMaxSize().then(focus).then(if (depth.isEmpty()) Modifier else Modifier.clearAndSetSemantics { })) {
-                Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
-                    Ambient()
-                    behind()
-                }
-                CompositionLocalProvider(LocalBackdrop provides backdrop) { front() }
+            Box(Modifier.fillMaxSize().then(if (open.intValue == 0) Modifier else Modifier.clearAndSetSemantics { })) {
+                Ambient()
+                behind()
+                front()
             }
-            CompositionLocalProvider(LocalBackdrop provides backdrop) { overlay() }
+            overlay()
         }
     }
 }
@@ -282,7 +265,7 @@ fun FitHeader(
 class SheetAction(val label: String, val onClick: () -> Unit)
 
 /**
- * A panel of glass that pours out of whatever was tapped and flows back into it. Once it is open,
+ * A panel that grows out of whatever was tapped and flows back into it. Once it is open,
  * the close button and the [action] drip off it.
  *
  * @param covered another sheet is open on top, so screen readers skip this one
@@ -298,7 +281,7 @@ fun BoxScope.GlassSheet(
 ) {
     val overlays = LocalOverlayState.current
     val taps = LocalTaps.current
-    val depth = LocalStageDepth.current
+    val openSheets = LocalOpenSheets.current
     if (visible) {
         DisposableEffect(Unit) {
             overlays.open++
@@ -333,9 +316,9 @@ fun BoxScope.GlassSheet(
         if (visible && open.value > 0.5f) drip.animateTo(if (covered) 0f else 1f, spring(if (covered) 1f else 0.66f, 200f))
     }
     if (!composed) return
-    DisposableEffect(depth) {
-        depth.add(open)
-        onDispose { depth.remove(open) }
+    DisposableEffect(openSheets) {
+        openSheets.intValue++
+        onDispose { openSheets.intValue-- }
     }
 
     var stage by remember { mutableStateOf(Rect.Zero) }
@@ -374,7 +357,7 @@ fun BoxScope.GlassSheet(
             .clearAndSetSemantics { },
     )
     if (ready) {
-        LiquidGlass(
+        Drops(
             drops = {
                 val p = open.value
                 val q = drip.value

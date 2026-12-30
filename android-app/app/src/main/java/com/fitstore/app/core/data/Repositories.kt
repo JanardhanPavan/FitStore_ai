@@ -1,6 +1,5 @@
 package com.fitstore.app.core.data
 
-import com.fitstore.app.core.designsystem.GlassQuality
 import com.fitstore.app.core.domain.WeekPlan
 import com.fitstore.app.core.model.Address
 import com.fitstore.app.core.model.Beat
@@ -44,7 +43,6 @@ enum class ThemeChoice(val label: String) { Dark("Dark"), Light("Light"), System
 
 data class Settings(
     val theme: ThemeChoice = ThemeChoice.Dark,
-    val glass: GlassQuality = GlassQuality.Auto,
     val voiceCues: Boolean = true,
     val orderAlerts: Boolean = true,
     val workoutReminders: Boolean = true,

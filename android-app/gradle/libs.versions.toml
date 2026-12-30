@@ -15,7 +15,6 @@ litert = "1.4.2"
 healthConnect = "1.1.0"
 healthConnectTesting = "1.0.0-alpha03"
 coroutines = "1.11.0"
-backdrop = "2.0.2"
 maplibre = "13.9.0"
 playLocation = "21.4.0"
 junit = "4.13.2"
@@ -48,7 +47,6 @@ health-connect = { module = "androidx.health.connect:connect-client", version.re
 health-connect-testing = { module = "androidx.health.connect:connect-testing", version.ref = "healthConnectTesting" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
-backdrop = { module = "io.github.kyant0:backdrop", version.ref = "backdrop" }
 maplibre = { module = "org.maplibre.gl:android-sdk-opengl", version.ref = "maplibre" }
 play-location = { module = "com.google.android.gms:play-services-location", version.ref = "playLocation" }
 junit = { module = "junit:junit", version.ref = "junit" }

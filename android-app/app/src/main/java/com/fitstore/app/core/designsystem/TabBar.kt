@@ -31,13 +31,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlin.math.abs
 
 data class TabItem(val pillar: Pillar, val label: String, val icon: ImageVector)
 
-/** The floating bar. One glass lens slides under the selected tab and takes that tab's color. */
+/** The floating bar. One highlight slides under the selected tab and takes that tab's color. */
 @Composable
 fun GlassTabBar(items: List<TabItem>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val c = Fit.colors
@@ -54,29 +52,19 @@ fun GlassTabBar(items: List<TabItem>, selected: Int, onSelect: (Int) -> Unit, mo
         val quick by animateFloatAsState(selected.toFloat(), spring(0.85f, 290f), label = "front")
         val slow by animateFloatAsState(selected.toFloat(), spring(0.72f, 110f), label = "tail")
         val tint by animateColorAsState(c.of(items[selected].pillar), tween(260), label = "tab")
-        val bends = LocalGlassTier.current == GlassTier.Refract
-        val base = c.inkRaised
-        val icons = rememberLayerBackdrop { drawRect(base); drawContent() }
-        val lens = @Composable {
-            LiquidGlass(
-                drops = {
-                    val w = cell.toPx()
-                    val stretch = abs(quick - slow)
-                    val swell = 3.dp.toPx() * (stretch * 2).coerceAtMost(1f)
-                    val h = 58.dp.toPx()
-                    val left = minOf(quick, slow) * w
-                    listOf(Drop(Rect(left, -swell, left + w + stretch * w, h + swell), h / 2 + swell, tint.copy(alpha = 0.30f)))
-                },
-                modifier = Modifier.matchParentSize(),
-                backdrop = icons,
-                outset = 6.dp,
-                blur = 0.dp,
-                bend = { 0.12f + 0.22f * (abs(quick - slow) * 2).coerceAtMost(1f) },
-                shadow = 0f,
-            )
-        }
-        if (!bends) lens()
-        Row(Modifier.fillMaxSize().then(if (bends) Modifier.layerBackdrop(icons) else Modifier).selectableGroup()) {
+        Drops(
+            drops = {
+                val w = cell.toPx()
+                val stretch = abs(quick - slow)
+                val swell = 3.dp.toPx() * (stretch * 2).coerceAtMost(1f)
+                val h = 58.dp.toPx()
+                val left = minOf(quick, slow) * w
+                listOf(Drop(Rect(left, -swell, left + w + stretch * w, h + swell), h / 2 + swell, tint.copy(alpha = 0.30f)))
+            },
+            modifier = Modifier.matchParentSize(),
+            outset = 6.dp,
+        )
+        Row(Modifier.fillMaxSize().selectableGroup()) {
             items.forEachIndexed { i, item ->
                 val on = i == selected
                 Column(
@@ -93,6 +81,5 @@ fun GlassTabBar(items: List<TabItem>, selected: Int, onSelect: (Int) -> Unit, mo
                 }
             }
         }
-        if (bends) lens()
     }
 }

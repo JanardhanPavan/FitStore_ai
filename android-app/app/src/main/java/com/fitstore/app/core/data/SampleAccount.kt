@@ -3,7 +3,6 @@ package com.fitstore.app.core.data
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
-import com.fitstore.app.core.designsystem.GlassQuality
 import com.fitstore.app.core.model.Diet
 import com.fitstore.app.core.model.Goal
 import com.fitstore.app.core.model.Profile
@@ -24,7 +23,6 @@ class LocalSettingsRepository @Inject constructor(@ApplicationContext context: C
     override val settings = MutableStateFlow(
         Settings(
             prefs.enum("theme", ThemeChoice.Dark),
-            prefs.enum("glass", GlassQuality.Auto),
             prefs.getBoolean("voice", true),
             prefs.getBoolean("orders", true),
             prefs.getBoolean("reminders", true),
@@ -37,7 +35,7 @@ class LocalSettingsRepository @Inject constructor(@ApplicationContext context: C
         val s = settings.value
         prefs.edit {
             putString("theme", s.theme.name)
-            putString("glass", s.glass.name)
+            remove("glass") // An old choice of look. There is only one now.
             putBoolean("voice", s.voiceCues)
             putBoolean("orders", s.orderAlerts)
             putBoolean("reminders", s.workoutReminders)

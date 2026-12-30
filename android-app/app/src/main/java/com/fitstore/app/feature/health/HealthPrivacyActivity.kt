@@ -1,6 +1,5 @@
 package com.fitstore.app.feature.health
 
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -11,8 +10,6 @@ import com.fitstore.app.core.designsystem.Fit
 import com.fitstore.app.core.designsystem.FitScreen
 import com.fitstore.app.core.designsystem.FitTheme
 import com.fitstore.app.core.designsystem.GlassCard
-import com.fitstore.app.core.designsystem.GlassQuality
-import com.fitstore.app.core.designsystem.GlassTier
 import com.fitstore.app.core.designsystem.Pillar
 
 /** Health Connect opens this when someone taps the link that explains why FitStore wants their data. */
@@ -21,7 +18,7 @@ class HealthPrivacyActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            FitTheme(isSystemInDarkTheme(), GlassTier.resolve(GlassQuality.Auto, Build.VERSION.SDK_INT, false, false)) {
+            FitTheme(isSystemInDarkTheme()) {
                 FitScreen(Pillar.Run, "Your health data", onBack = ::finish) {
                     val points = listOf(
                         "What FitStore reads" to "Steps, heart rate, sleep and workouts, and only the ones you allow. It never writes or changes anything in Health Connect.",

@@ -4,7 +4,7 @@ Workouts, running, food tracking and a fitness store in one Android app, so you 
 
 **[Download the latest APK](https://github.com/JanardhanPavan/FitStore_ai/releases)** · Android 8 or newer · Early version
 
-<p align="center"><img src="docs/screenshots/liquid-glass.gif" alt="The Set workout button pours open into the whole week and flows back" width="280"></p>
+<p align="center"><img src="docs/screenshots/openings.gif" alt="The Set workout button grows into the whole week and shrinks back" width="280"></p>
 
 <table>
   <tr>
@@ -40,7 +40,7 @@ The screenshots use example data.
 - **Weekly report:** the week in charts, with product suggestions based on your own numbers
 - **Profile:** goal, diet, weight, height (feet and inches or cm) and training days
 - **Updates:** the app finds new versions from this repo's releases and installs them when you agree
-- **Liquid glass:** buttons and blocks pour open like drops of glass and flow back when you close them. Pause splits into Resume and Finish. Dark and light themes, and a simpler look for older phones
+- **Smooth openings:** buttons and blocks grow into what they open and shrink back when you close them. Pause splits into Resume and Finish. Dark and light themes
 
 ## Project status
 

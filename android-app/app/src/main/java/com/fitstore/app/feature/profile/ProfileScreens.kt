@@ -40,12 +40,9 @@ import com.fitstore.app.core.designsystem.GlassButton
 import com.fitstore.app.core.designsystem.GlassCard
 import com.fitstore.app.core.designsystem.GlassChip
 import com.fitstore.app.core.designsystem.GlassIconButton
-import com.fitstore.app.core.designsystem.GlassQuality
 import com.fitstore.app.core.designsystem.GlassSheet
-import com.fitstore.app.core.designsystem.GlassTier
 import com.fitstore.app.core.designsystem.IconBadge
 import com.fitstore.app.core.designsystem.ListRow
-import com.fitstore.app.core.designsystem.LocalGlassTier
 import com.fitstore.app.core.designsystem.LocalPhysique
 import com.fitstore.app.core.designsystem.Pillar
 import com.fitstore.app.core.designsystem.SectionHeader
@@ -168,7 +165,6 @@ fun SettingsScreen(go: Navigator, vm: SettingsViewModel = hiltViewModel(), updat
     val update by updates.state.collectAsStateWithLifecycle()
     var updating by rememberSaveable { mutableStateOf(false) }
     val s by vm.settings.collectAsStateWithLifecycle()
-    val tier = LocalGlassTier.current
     FitScreen(
         Pillar.Home,
         "Settings",
@@ -182,20 +178,6 @@ fun SettingsScreen(go: Navigator, vm: SettingsViewModel = hiltViewModel(), updat
             Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                 ThemeChoice.entries.forEach { t -> GlassChip(t.label, s.theme == t, { vm.change { it.copy(theme = t) } }, icon = when (t) { ThemeChoice.Dark -> FitIcons.Moon; ThemeChoice.Light -> FitIcons.Sun; ThemeChoice.System -> null }) }
             }
-        }
-        item { SectionHeader("Glass effect") }
-        items(GlassQuality.entries.size) { i ->
-            val q = GlassQuality.entries[i]
-            val on = s.glass == q
-            GlassCard(onClick = { vm.change { it.copy(glass = q) } }, tint = if (on) Fit.accent.copy(alpha = 0.16f) else Color.Transparent, padding = PaddingValues(horizontal = 18.dp, vertical = 8.dp)) {
-                ListRow(q.label, detail = q.detail, trailing = { if (on) Icon(FitIcons.Check, "Selected", Modifier.size(22.dp), tint = Fit.accent) })
-            }
-        }
-        item {
-            Text(
-                "This phone is showing ${when (tier) { GlassTier.Refract -> "full glass"; GlassTier.Frost -> "blur only"; GlassTier.Plain -> "the simple look" }}.",
-                style = Fit.type.bodySmall, color = Fit.colors.textMuted,
-            )
         }
         item { SectionHeader("Training and orders") }
         item {

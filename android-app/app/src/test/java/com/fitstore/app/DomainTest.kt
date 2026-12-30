@@ -6,8 +6,6 @@ import com.fitstore.app.core.designsystem.turns
 import com.fitstore.app.core.domain.Motions
 import com.fitstore.app.core.domain.Joint
 import com.fitstore.app.core.data.SampleProducts
-import com.fitstore.app.core.designsystem.GlassQuality
-import com.fitstore.app.core.designsystem.GlassTier
 import com.fitstore.app.core.domain.CatalogIds
 import com.fitstore.app.core.domain.WeeklyReportBuilder
 import com.fitstore.app.core.domain.clock
@@ -88,16 +86,6 @@ class DomainTest {
         assertEquals("JP", Profile(name = " Janardhan  Pavan ").initials)
         assertEquals("A", Profile(name = "ananya").initials)
         assertEquals("FS", Profile(name = "  ").initials)
-    }
-
-    @Test
-    fun `glass falls back on older or saving phones`() {
-        assertEquals(GlassTier.Plain, GlassTier.forSdk(26))
-        assertEquals(GlassTier.Frost, GlassTier.forSdk(31))
-        assertEquals(GlassTier.Refract, GlassTier.forSdk(33))
-        assertEquals(GlassTier.Plain, GlassTier.resolve(GlassQuality.Auto, 35, lowRam = true, powerSave = false))
-        assertEquals(GlassTier.Plain, GlassTier.resolve(GlassQuality.Auto, 35, lowRam = false, powerSave = true))
-        assertEquals(GlassTier.Plain, GlassTier.resolve(GlassQuality.Full, 28, lowRam = false, powerSave = false))
     }
 
     private val today = LocalDate.of(2026, 3, 15)

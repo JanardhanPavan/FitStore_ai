@@ -39,14 +39,14 @@ The first sync downloads the Android 37.2 SDK and the libraries, so it takes a f
 
 To connect the backend, write a class for the interface in `Repositories.kt` and change its line in `DataModule.kt`. Screens stay as they are.
 
-## Glass
+## Panels and openings
 
-Android 13 and newer bend light at the edges, Android 12 blurs, and older or low-memory phones get plain panels. People can change this in Settings.
+Every phone gets the same look: nearly solid panels with a thin lit edge, without blur, so it also runs smoothly on older phones.
 
 What opens grows out of the control that was tapped and goes back into it:
 
-- `Liquid.kt` draws up to three drops of glass that stretch, part and melt together. It is a shader on Android 13 and newer, and separate rounded panels below that.
-- `GlassSheet` in `Scaffold.kt` is every sheet in the app. The close button and an optional main action drip off it.
+- `GlassSheet` in `Scaffold.kt` is every sheet in the app. The close button and an optional main action slide out of it.
+- `Liquid.kt` draws those moving panels and remembers what was tapped.
 - `Unfold.kt` does the same for whole screens, and follows the back gesture.
 - `SplitButton.kt` turns Pause into Resume and Finish.
 

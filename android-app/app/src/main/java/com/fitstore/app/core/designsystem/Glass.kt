@@ -1,6 +1,5 @@
 package com.fitstore.app.core.designsystem
 
-import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -31,7 +30,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,49 +47,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
-import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.shadow.Shadow
-
-/** What the person picked in Settings. */
-enum class GlassQuality(val label: String, val detail: String) {
-    Auto("Automatic", "Picks the best look this phone can run smoothly"),
-    Full("Full glass", "Blur and edge refraction. Needs Android 13 or newer"),
-    Blur("Blur only", "Frosted panels. Needs Android 12 or newer"),
-    Plain("Simple", "No blur. Best for battery and older phones"),
-}
-
-/** What the phone actually draws. */
-enum class GlassTier {
-    Refract, Frost, Plain;
-
-    companion object {
-        fun forSdk(sdk: Int): GlassTier = when {
-            sdk >= Build.VERSION_CODES.TIRAMISU -> Refract
-            sdk >= Build.VERSION_CODES.S -> Frost
-            else -> Plain
-        }
-
-        fun resolve(quality: GlassQuality, sdk: Int, lowRam: Boolean, powerSave: Boolean): GlassTier {
-            val best = forSdk(sdk)
-            return when (quality) {
-                GlassQuality.Auto -> if (lowRam || powerSave) Plain else best
-                GlassQuality.Full -> best
-                GlassQuality.Blur -> if (best == Plain) Plain else Frost
-                GlassQuality.Plain -> Plain
-            }
-        }
-    }
-}
-
-val LocalGlassTier = staticCompositionLocalOf { GlassTier.Plain }
-
-/** The picture that floating glass blurs. Null where nothing is captured, so glass falls back to plain. */
-val LocalBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 
 val CardShape = RoundedCornerShape(26.dp)
 val TileShape = RoundedCornerShape(18.dp)
@@ -136,7 +91,7 @@ private fun edgeBrush(): Brush {
 
 /**
  * Glass for content that scrolls. The glow behind it is already smooth, so blurring it would cost
- * frames and change nothing: translucency and a lit edge give the same look at every tier.
+ * frames and change nothing: translucency and a lit edge give the same look.
  */
 @Composable
 fun Modifier.restingGlass(shape: Shape = CardShape, tint: Color = Color.Transparent): Modifier {
@@ -154,39 +109,13 @@ private fun tintBrush(tint: Color): Brush =
     if (tint.alpha == 0f || tint.alpha > 0.5f) SolidColor(tint)
     else Brush.verticalGradient(listOf(tint.copy(alpha = (tint.alpha * 2.4f).coerceAtMost(0.5f)), tint.copy(alpha = tint.alpha * 0.8f)))
 
-/** Glass that floats over moving content: bars, sheets, map and camera overlays. */
+/** Panels that float over moving content: bars, sheets, map and camera overlays. Nearly solid, so they stay readable. */
 @Composable
-fun Modifier.floatingGlass(shape: Shape = PillShape, tint: Color = Color.Transparent, solidity: Float = 0.62f): Modifier {
-    val c = Fit.colors
-    val tier = LocalGlassTier.current
-    val backdrop = LocalBackdrop.current
-    if (backdrop == null || tier == GlassTier.Plain) {
-        return this
-            .clip(shape)
-            .background(c.inkRaised.copy(alpha = 0.94f))
-            .background(tint)
-            .border(0.8.dp, edgeBrush(), shape)
-    }
-    return this
-        .drawBackdrop(
-            backdrop = backdrop,
-            shape = { shape },
-            effects = {
-                vibrancy()
-                blur((if (tier == GlassTier.Refract) 10.dp else 18.dp).toPx())
-                if (tier == GlassTier.Refract) {
-                    lens(16.dp.toPx(), 26.dp.toPx())
-                }
-            },
-            highlight = { if (tier == GlassTier.Refract) Highlight.Default else Highlight.Plain },
-            shadow = { Shadow(radius = 20.dp, color = Color.Black.copy(alpha = if (c.isDark) 0.35f else 0.12f)) },
-            onDrawSurface = {
-                drawRect(c.inkRaised.copy(alpha = solidity))
-                drawRect(tint)
-            },
-        )
-        .clip(shape)
-}
+fun Modifier.floatingGlass(shape: Shape = PillShape, tint: Color = Color.Transparent): Modifier = this
+    .clip(shape)
+    .background(Fit.colors.inkRaised.copy(alpha = 0.94f))
+    .background(tint)
+    .border(0.8.dp, edgeBrush(), shape)
 
 @Composable
 fun Modifier.springyClick(

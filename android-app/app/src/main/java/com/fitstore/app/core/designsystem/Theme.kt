@@ -1,6 +1,5 @@
 package com.fitstore.app.core.designsystem
 
-import android.os.Build
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -84,13 +83,11 @@ private fun scheme(c: FitColors): ColorScheme {
 @Composable
 fun FitTheme(
     dark: Boolean,
-    glassTier: GlassTier = GlassTier.forSdk(Build.VERSION.SDK_INT),
     content: @Composable () -> Unit,
 ) {
     val colors = if (dark) DarkFitColors else LightFitColors
     CompositionLocalProvider(
         LocalFitColors provides colors,
-        LocalGlassTier provides glassTier,
     ) {
         MaterialTheme(colorScheme = scheme(colors), typography = FitTypography, content = content)
     }

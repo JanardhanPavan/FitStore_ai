@@ -1,9 +1,6 @@
 package com.fitstore.app
 
-import android.app.ActivityManager
-import android.os.Build
 import android.os.Bundle
-import android.os.PowerManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -26,7 +23,6 @@ import com.fitstore.app.core.data.ThemeChoice
 import com.fitstore.app.core.data.UpdateRepository
 import com.fitstore.app.core.designsystem.LocalRefresh
 import com.fitstore.app.core.designsystem.FitTheme
-import com.fitstore.app.core.designsystem.GlassTier
 import com.fitstore.app.core.designsystem.LocalPhysique
 import com.fitstore.app.core.domain.BodyProgress
 import com.fitstore.app.navigation.FitNavigation
@@ -55,8 +51,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val lowRam = getSystemService(ActivityManager::class.java).isLowRamDevice
-        val power = getSystemService(PowerManager::class.java)
         setContent {
             val current by settings.settings.collectAsStateWithLifecycle()
             val step by account.step.collectAsStateWithLifecycle()
@@ -70,11 +64,10 @@ class MainActivity : ComponentActivity() {
                 val style = if (dark) SystemBarStyle.dark(clear) else SystemBarStyle.light(clear, clear)
                 enableEdgeToEdge(style, style)
             }
-            val tier = remember(current.glass) { GlassTier.resolve(current.glass, Build.VERSION.SDK_INT, lowRam, power.isPowerSaveMode) }
             val profile by account.profile.collectAsStateWithLifecycle()
             val record by body.record.collectAsStateWithLifecycle()
             val physique = remember(profile, record) { BodyProgress.now(profile, record, LocalDate.now()).figure }
-            FitTheme(dark, tier) { CompositionLocalProvider(LocalPhysique provides physique, LocalRefresh provides { refresher.refresh(byHand = false) }) { FitNavigation(step) } }
+            FitTheme(dark) { CompositionLocalProvider(LocalPhysique provides physique, LocalRefresh provides { refresher.refresh(byHand = false) }) { FitNavigation(step) } }
         }
     }
 }

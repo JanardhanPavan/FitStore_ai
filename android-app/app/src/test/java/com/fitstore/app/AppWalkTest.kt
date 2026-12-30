@@ -34,7 +34,6 @@ import com.fitstore.app.core.data.LocationAccess
 import com.fitstore.app.core.data.RunFile
 import com.fitstore.app.core.data.SamplePlans
 import com.fitstore.app.core.data.ThemeChoice
-import com.fitstore.app.core.designsystem.GlassQuality
 import com.fitstore.app.core.model.GeoPoint
 import com.fitstore.app.core.model.Place
 import com.fitstore.app.core.model.RunPlan
@@ -301,7 +300,7 @@ class AppWalkTest {
     }
 
     @Test
-    fun glassOpenings() {
+    fun openings() {
         tap("Train")
         see("Set workout")
         fun press(label: String) = rule.onAllNodes((hasText(label) or hasContentDescription(label)) and hasClickAction()).onFirst().performClick()
@@ -319,23 +318,16 @@ class AppWalkTest {
     }
 
     @Test
-    fun glassOnOlderPhones() {
-        for (glass in listOf(GlassQuality.Plain, GlassQuality.Blur)) {
-            rule.activity.settings.update { it.copy(glass = glass) }
-            rule.waitForIdle()
-            tap("Train")
-            tap("Set workout")
-            see("Sunday")
-            snap("54-week-${glass.name.lowercase()}")
-            tap("Done")
-            rule.onAllNodes(hasText("Sunday")).assertCountEquals(0)
-            snap("55-train-${glass.name.lowercase()}")
-        }
-        rule.activity.settings.update { it.copy(glass = GlassQuality.Auto, theme = ThemeChoice.Light) }
+    fun weekInLightTheme() {
+        rule.activity.settings.update { it.copy(theme = ThemeChoice.Light) }
         rule.waitForIdle()
+        tap("Train")
         tap("Set workout")
         see("Sunday")
         snap("54-week-light")
+        tap("Done")
+        rule.onAllNodes(hasText("Sunday")).assertCountEquals(0)
+        snap("55-train-light")
     }
 
     @Test
@@ -781,7 +773,8 @@ class AppWalkTest {
         see("Daily targets")
         snap("31-profile")
         tap("Settings")
-        see("Glass effect")
+        see("Theme")
+        rule.onAllNodes(hasText("Glass effect")).assertCountEquals(0)
         snap("32-settings")
         folder = "light"
         tap(ThemeChoice.Light.label)

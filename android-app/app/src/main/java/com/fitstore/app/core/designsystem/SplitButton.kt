@@ -34,30 +34,28 @@ class SplitPart(val label: String, val icon: ImageVector, val color: Color, val 
 private val Gap = 14.dp
 private val High = 56.dp
 
-/** One button that splits into two drops, and melts back into one. */
+/** One button that splits into two, and closes back into one. */
 @Composable
 fun SplitButton(split: Boolean, whole: SplitPart, left: SplitPart, right: SplitPart, modifier: Modifier = Modifier) {
     val open by animateFloatAsState(if (split) 1f else 0f, spring(if (split) 0.7f else 0.85f, 120f), label = "split")
     var size by remember { mutableStateOf(Size.Zero) }
     Box(modifier.fillMaxWidth().height(High).onSizeChanged { size = it.toSize() }) {
-        LiquidGlass(
+        Drops(
             drops = {
                 val gap = Gap.toPx()
                 val w = size.width
                 val h = size.height
                 val half = (w - gap) / 2
-                // The second drop waits inside the first one until they part.
+                // The second one waits behind the first until they part.
                 val hidden = Rect(w * 0.55f, h * 0.15f, w * 0.90f, h * 0.85f)
                 val second = mix(hidden, Rect(w - half, 0f, w, h), open)
                 listOf(
-                    Drop(mix(Rect(0f, 0f, w, h), Rect(0f, 0f, half, h), open), h / 2, mix(whole.color, left.color, open).copy(alpha = 0.92f)),
                     Drop(second, second.height / 2, mix(whole.color, right.color, open * 1.3f).copy(alpha = 0.92f)),
+                    Drop(mix(Rect(0f, 0f, w, h), Rect(0f, 0f, half, h), open), h / 2, mix(whole.color, left.color, open).copy(alpha = 0.92f)),
                 )
             },
             modifier = Modifier.matchParentSize(),
             outset = 14.dp,
-            join = { 0.5.dp + 25.dp * (open * 3).coerceIn(0f, 1f) },
-            shadow = 0.5f,
         )
         if (split) {
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(Gap)) {

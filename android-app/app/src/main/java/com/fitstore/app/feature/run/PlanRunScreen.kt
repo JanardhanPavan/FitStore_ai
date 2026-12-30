@@ -143,7 +143,7 @@ fun PlanRunScreen(go: Navigator, vm: PlanRunViewModel = hiltViewModel()) {
     ) {
         Row(Modifier.align(Alignment.TopCenter).systemBarsPadding().padding(14.dp).widthIn(max = 640.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             GlassIconButton(FitIcons.Back, "Go back", go::back)
-            Column(Modifier.weight(1f).floatingGlass(RoundedCornerShape(26.dp), solidity = 0.8f).heightIn(max = PANEL_DP.dp).verticalScroll(rows).padding(6.dp)) {
+            Column(Modifier.weight(1f).floatingGlass(RoundedCornerShape(26.dp)).heightIn(max = PANEL_DP.dp).verticalScroll(rows).padding(6.dp)) {
                 EndRow("A", PinWhite, PlanEnd.Start, s.start, s.picking == PlanEnd.Start, "Choose a start", { vm.pick(PlanEnd.Start); searching = true }, { vm.clear(PlanEnd.Start) })
                 Hairline(Modifier.padding(start = 52.dp))
                 val ends = List(stopRows) { PlanEnd.Stop(it) } + PlanEnd.Finish
@@ -178,7 +178,7 @@ fun PlanRunScreen(go: Navigator, vm: PlanRunViewModel = hiltViewModel()) {
                 val fix = here
                 if (access != LocationAccess.Ready) askLocation() else if (fix != null) focus = MapFocus(listOf(fix.at), request = ++located)
             }, Modifier.align(Alignment.End))
-            Column(Modifier.fillMaxWidth().floatingGlass(RoundedCornerShape(34.dp), solidity = 0.8f).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.fillMaxWidth().floatingGlass(RoundedCornerShape(34.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SportChips(s.sport, vm::pick)
                 RouteLine(s) { vm.route() }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
