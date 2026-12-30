@@ -79,6 +79,11 @@ object FitIcons {
         "M12 5v14",
     )
 
+    /** Six dots: hold here to drag a row. */
+    val Grip: ImageVector by icon(
+        "M9 5h.01", "M9 12h.01", "M9 19h.01", "M15 5h.01", "M15 12h.01", "M15 19h.01",
+    )
+
     val Minus: ImageVector by icon(
         "M5 12h14",
     )

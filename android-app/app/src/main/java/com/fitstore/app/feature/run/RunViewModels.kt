@@ -217,6 +217,16 @@ class PlanRunViewModel @Inject constructor(
         route()
     }
 
+    /** Moves a spot to another place in the order. Counts the stops and then the destination, so the last one is where the run ends. */
+    fun move(from: Int, to: Int) {
+        val s = state.value
+        val order = (s.stops + listOfNotNull(s.finish)).toMutableList()
+        if (from == to || from !in order.indices || to !in order.indices) return
+        order.add(to, order.removeAt(from))
+        state.update { it.copy(stops = order.dropLast(1), finish = order.last(), picking = PlanEnd.Finish) }
+        route()
+    }
+
     private fun put(end: PlanEnd, place: Place, advance: Boolean = true) {
         if (end == PlanEnd.Start) startChosen = place.name != HERE
         state.update { s ->

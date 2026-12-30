@@ -43,6 +43,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -191,8 +193,12 @@ fun Modifier.springyClick(
     label: String? = null,
     role: Role = Role.Button,
     enabled: Boolean = true,
+    /** The colour of the control, which a sheet or screen it opens starts with. */
+    color: Color = Color.Transparent,
     onClick: () -> Unit,
 ): Modifier {
+    val taps = LocalTaps.current
+    val place = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -205,7 +211,11 @@ fun Modifier.springyClick(
             scaleX = scale
             scaleY = scale
         }
-        .clickable(source, indication = null, enabled = enabled, onClickLabel = label, role = role, onClick = onClick)
+        .onPlaced { place[0] = it }
+        .clickable(source, indication = null, enabled = enabled, onClickLabel = label, role = role) {
+            taps.record(place[0], color)
+            onClick()
+        }
 }
 
 @Composable
@@ -260,7 +270,7 @@ fun GlassButton(
     }
     Row(
         modifier
-            .springyClick(enabled = enabled && !busy, onClick = onClick)
+            .springyClick(enabled = enabled && !busy, color = if (kind == ButtonKind.Primary) accent else Color.Transparent, onClick = onClick)
             .graphicsLayer { alpha = if (enabled || busy) 1f else 0.45f }
             .then(surface)
             .defaultMinSize(minHeight = 52.dp)
@@ -291,7 +301,7 @@ fun GlassIconButton(
     Box(modifier) {
         Box(
             Modifier
-                .springyClick(enabled = enabled, onClick = onClick)
+                .springyClick(enabled = enabled, color = fill, onClick = onClick)
                 .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
                 .then(if (floating) Modifier.floatingGlass(CircleShape, fill) else Modifier.restingGlass(CircleShape, fill))
                 .size(size),

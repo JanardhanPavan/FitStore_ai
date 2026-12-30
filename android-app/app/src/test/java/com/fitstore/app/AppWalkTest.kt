@@ -28,11 +28,13 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
 import com.fitstore.app.core.data.LocalBodyRepository
 import com.fitstore.app.core.data.LocationAccess
 import com.fitstore.app.core.data.RunFile
 import com.fitstore.app.core.data.SamplePlans
 import com.fitstore.app.core.data.ThemeChoice
+import com.fitstore.app.core.designsystem.GlassQuality
 import com.fitstore.app.core.model.GeoPoint
 import com.fitstore.app.core.model.Place
 import com.fitstore.app.core.model.RunPlan
@@ -245,10 +247,20 @@ class AppWalkTest {
         snap("05-train")
         // Today becomes chest and triceps, and Home shows it.
         val today = java.time.LocalDate.now().dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
+        // The week is one small block. Its button opens all seven days.
+        rule.onAllNodes(hasText("Monday") and hasClickAction()).assertCountEquals(0)
+        tap("Set workout")
+        see("Sunday")
+        snap("05a-week-sheet")
         tap(today)
         tap("Chest and triceps")
         snap("05b-day-sheet")
         tap("Done")
+        see("Sunday")
+        tap("Done")
+        rule.onAllNodes(hasText("Sunday")).assertCountEquals(0)
+        see(hasText("1 training day", substring = true))
+        snap("05c-week-block")
         see("See today's workout")
         tap("Home")
         see("Chest and triceps")
@@ -273,6 +285,71 @@ class AppWalkTest {
         snap("10-library")
         tap("Goblet squat")
         snap("11-exercise")
+    }
+
+    /** Steps through an animation and saves some of its frames. */
+    private fun film(name: String, frames: Int, step: Long = 50, start: () -> Unit) {
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        start()
+        for (i in 0 until frames) {
+            rule.mainClock.advanceTimeBy(step)
+            rule.onAllNodes(isRoot()).onFirst().captureRoboImage("build/screens/film/$name-${"%02d".format(i)}.png")
+        }
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun glassOpenings() {
+        tap("Train")
+        see("Set workout")
+        fun press(label: String) = rule.onAllNodes((hasText(label) or hasContentDescription(label)) and hasClickAction()).onFirst().performClick()
+        film("week-open", 16) { press("Set workout") }
+        see("Sunday")
+        film("week-close", 14) { press("Done") }
+        rule.onAllNodes(hasText("Sunday")).assertCountEquals(0)
+        film("tab", 14) { press("Food") }
+        tap("Home")
+        rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Calories burned in workouts", substring = true))
+        film("screen-open", 12) { rule.onAllNodes(hasText("Calories burned in workouts", substring = true) and hasClickAction()).onFirst().performClick() }
+        see(hasContentDescription("Go back"))
+        film("screen-close", 12) { press("Go back") }
+        see("Today's workout")
+    }
+
+    @Test
+    fun glassOnOlderPhones() {
+        for (glass in listOf(GlassQuality.Plain, GlassQuality.Blur)) {
+            rule.activity.settings.update { it.copy(glass = glass) }
+            rule.waitForIdle()
+            tap("Train")
+            tap("Set workout")
+            see("Sunday")
+            snap("54-week-${glass.name.lowercase()}")
+            tap("Done")
+            rule.onAllNodes(hasText("Sunday")).assertCountEquals(0)
+            snap("55-train-${glass.name.lowercase()}")
+        }
+        rule.activity.settings.update { it.copy(glass = GlassQuality.Auto, theme = ThemeChoice.Light) }
+        rule.waitForIdle()
+        tap("Set workout")
+        see("Sunday")
+        snap("54-week-light")
+    }
+
+    @Test
+    fun pauseSplits() {
+        allowLocation()
+        tap("Run")
+        rule.onAllNodes(hasText("Start run") and hasClickAction()).onFirst().performClick()
+        see("Open run")
+        rule.onAllNodes(hasText("Start run") and hasClickAction()).onLast().performClick()
+        see("Pace now")
+        film("pause", 14) { rule.onNode(hasText("Pause") and hasClickAction()).performClick() }
+        see("Finish")
+        film("resume", 14) { rule.onNode(hasText("Resume") and hasClickAction()).performClick() }
+        see("Pause")
     }
 
     @Test
@@ -368,6 +445,9 @@ class AppWalkTest {
     @Test
     fun formCoach() {
         tap("Train")
+        // Clear of the tab bar, which floats over the end of the list.
+        rule.onAllNodes(hasScrollAction()).onFirst().performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.4f, durationMillis = 400) }
+        rule.waitForIdle()
         tap("Bodyweight squat")
         see("Watch demo")
         snap("12-coach-intro")
@@ -528,6 +608,58 @@ class AppWalkTest {
         snap("16k-stops-saved")
     }
 
+    @Test
+    fun reorderStops() {
+        allowLocation()
+        tap("Run")
+        tap(hasText("Plan a route"))
+        see("Your location")
+        fun search(text: String, place: String) {
+            rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput(text)
+            pass(1_000)
+            tap(place)
+            pass(1_000)
+        }
+        fun top(text: String) = rule.onAllNodes(hasText(text)).fetchSemanticsNodes().first().boundsInRoot.top
+        tap("Search a destination")
+        search("hussain", "Hussain Sagar")
+        // With only a destination there is nothing to reorder.
+        rule.onAllNodes(hasContentDescription("Move the destination")).assertCountEquals(0)
+        tap("Add a stop")
+        search("kbr", "KBR National Park")
+        tap("Add a stop")
+        tap("Choose on the map")
+        tapMap(0.5f, 0.55f)
+        see("Laad Bazaar")
+        assertTrue(top("KBR National Park") < top("Laad Bazaar"))
+        val before = shownKm()
+
+        // Halfway through the drag the other row has made room.
+        val handle = rule.onNodeWithContentDescription("Move stop 1")
+        handle.performTouchInput { down(center); repeat(12) { moveBy(Offset(0f, 8.dp.toPx())) } }
+        rule.waitForIdle()
+        snap("16l-dragging")
+        handle.performTouchInput { up() }
+        pass(1_000)
+        assertTrue(top("Laad Bazaar") < top("KBR National Park"))
+        assertTrue(top("KBR National Park") < top("Hussain Sagar"))
+        assertTrue(shownKm() != before)
+        snap("16m-reordered")
+
+        // A small nudge changes nothing.
+        rule.onNodeWithContentDescription("Move stop 1").performTouchInput { down(center); repeat(4) { moveBy(Offset(0f, 6.dp.toPx())) }; up() }
+        pass(1_000)
+        assertTrue(top("Laad Bazaar") < top("KBR National Park"))
+
+        // Dragging the destination up makes the last stop the new destination.
+        rule.onNodeWithContentDescription("Move the destination").performTouchInput { down(center); repeat(20) { moveBy(Offset(0f, -10.dp.toPx())) }; up() }
+        pass(1_000)
+        assertTrue(top("Hussain Sagar") < top("Laad Bazaar"))
+        tap("Save plan")
+        see("Run to KBR National Park")
+        assertEquals(listOf("Hussain Sagar", "Laad Bazaar"), rule.activity.runs.plans.value.single().stops.map { it.name })
+    }
+
     private fun shownKm(): Float {
         val line = rule.onAllNodes(hasText("on foot", substring = true)).fetchSemanticsNodes().first().config[androidx.compose.ui.semantics.SemanticsProperties.Text].first().text
         return line.substringBefore(" km").toFloat()
@@ -671,6 +803,9 @@ class AppWalkTest {
             snap("tab-${tab.lowercase()}")
         }
         tap("Train")
+        // Clear of the tab bar, which floats over the end of the list.
+        rule.onAllNodes(hasScrollAction()).onFirst().performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.4f, durationMillis = 400) }
+        rule.waitForIdle()
         tap("Bodyweight squat")
         tap("Watch demo")
         pass(1_500)

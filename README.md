@@ -4,31 +4,43 @@ Workouts, running, food tracking and a fitness store in one Android app, so you 
 
 **[Download the latest APK](https://github.com/JanardhanPavan/FitStore_ai/releases)** · Android 8 or newer · Early version
 
+<p align="center"><img src="docs/screenshots/liquid-glass.gif" alt="The Set workout button pours open into the whole week and flows back" width="280"></p>
+
 <table>
   <tr>
     <td><img src="docs/screenshots/home.png" alt="Home screen" width="200"></td>
-    <td><img src="docs/screenshots/train.png" alt="Workouts screen" width="200"></td>
+    <td><img src="docs/screenshots/train.png" alt="Workouts with the week plan" width="200"></td>
+    <td><img src="docs/screenshots/week.png" alt="The whole week, opened from Set workout" width="200"></td>
+    <td><img src="docs/screenshots/session.png" alt="Workout with sets and rest timer" width="200"></td>
+  </tr>
+  <tr>
     <td><img src="docs/screenshots/form-coach.png" alt="Camera form coach" width="200"></td>
-    <td><img src="docs/screenshots/live-run.png" alt="Live run screen" width="200"></td>
+    <td><img src="docs/screenshots/body.png" alt="Body figure with trained muscles" width="200"></td>
+    <td><img src="docs/screenshots/plan-run.png" alt="Planning a run with stops" width="200"></td>
+    <td><img src="docs/screenshots/live-run.png" alt="Paused run on the map" width="200"></td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/food.png" alt="Food log" width="200"></td>
+    <td><img src="docs/screenshots/watch.png" alt="Watch and health data" width="200"></td>
     <td><img src="docs/screenshots/store.png" alt="Store" width="200"></td>
     <td><img src="docs/screenshots/order-tracking.png" alt="Order tracking" width="200"></td>
-    <td><img src="docs/screenshots/profile.png" alt="Profile and body settings" width="200"></td>
   </tr>
 </table>
 
+The screenshots use example data.
+
 ## Features
 
-- **Train:** workouts with set tracking and rest timers, plus a camera form coach that counts reps and checks form
-- **Run:** real map with your live location, plans with a start, up to 8 stops, a destination, time and distance, and GPS-measured runs, walks and rides
+- **Train:** a week plan by muscle group, workouts with set tracking and rest timers, and a camera form coach that counts reps and checks form
+- **My body:** a figure made from your height and weight that gets more muscular as you train
+- **Run:** real map with your live location, plans with a start, up to 8 stops you can drag into any order, a destination, time and distance. Runs, walks and rides are measured with GPS, and you can share a picture of your route
 - **Food:** food and water log with daily calorie and protein targets
+- **Watch and health:** live heart rate from Bluetooth watches, bands and straps, and steps, sleep and workouts through Health Connect
 - **Store:** product browsing, cart, checkout and order tracking
 - **Weekly report:** the week in charts, with product suggestions based on your own numbers
 - **Profile:** goal, diet, weight, height (feet and inches or cm) and training days
 - **Updates:** the app finds new versions from this repo's releases and installs them when you agree
-- **Design:** glass look with dark and light themes, and a simpler version for older phones
+- **Liquid glass:** buttons and blocks pour open like drops of glass and flow back when you close them. Pause splits into Resume and Finish. Dark and light themes, and a simpler look for older phones
 
 ## Project status
 

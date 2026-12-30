@@ -22,7 +22,7 @@ The first sync downloads the Android 37.2 SDK and the libraries, so it takes a f
 | Body figure | Made from height, weight and target weight. It is always in good shape and builds up with finished sets. It is a goal, not a measurement. |
 | Workout, food, cart and report logic | Real. Workouts, the week plan and food are saved on the phone, and food starts fresh each day. The cart resets when the app is closed. |
 | Products, orders, courier, payments | Sample data. Nothing is charged. |
-| Runs and map | Real. OpenStreetMap streets with your live location. Plan a run by searching or tapping the start and destination, with a walking route, time and distance, and add up to 8 stops on the way. The live run shows the next stop. Runs are measured with GPS, also with the screen off, and saved on the phone. Friends on runs are examples. |
+| Runs and map | Real. OpenStreetMap streets with your live location. Plan a run by searching or tapping the start and destination, with a walking route, time and distance, and add up to 8 stops on the way and drag them into another order. The live run shows the next stop. Runs are measured with GPS, also with the screen off, and saved on the phone. Friends on runs are examples. |
 | Live heart rate | Real. Reads any watch, band or chest strap that follows the Bluetooth heart rate standard, while the app is open. |
 | Steps, sleep, heart rate and watch workouts | Real. Steps start again at 0 each day. Read from Health Connect, where watch apps such as Samsung Health, Garmin Connect, Mi Fitness and Zepp can put them. Nothing is uploaded. |
 | Meal photo scan | Simulated. |
@@ -42,6 +42,15 @@ To connect the backend, write a class for the interface in `Repositories.kt` and
 ## Glass
 
 Android 13 and newer bend light at the edges, Android 12 blurs, and older or low-memory phones get plain panels. People can change this in Settings.
+
+What opens grows out of the control that was tapped and goes back into it:
+
+- `Liquid.kt` draws up to three drops of glass that stretch, part and melt together. It is a shader on Android 13 and newer, and separate rounded panels below that.
+- `GlassSheet` in `Scaffold.kt` is every sheet in the app. The close button and an optional main action drip off it.
+- `Unfold.kt` does the same for whole screens, and follows the back gesture.
+- `SplitButton.kt` turns Pause into Resume and Finish.
+
+Anything with `springyClick` takes part without extra code.
 
 ## Publishing a new version
 

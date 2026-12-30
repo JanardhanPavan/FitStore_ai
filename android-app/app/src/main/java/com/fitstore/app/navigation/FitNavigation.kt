@@ -2,13 +2,14 @@ package com.fitstore.app.navigation
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -28,6 +29,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.fitstore.app.core.data.AuthStep
+import com.fitstore.app.core.designsystem.Fit
 import com.fitstore.app.core.designsystem.FitIcons
 import com.fitstore.app.core.designsystem.GlassTabBar
 import com.fitstore.app.core.designsystem.LocalBackdrop
@@ -35,7 +37,9 @@ import com.fitstore.app.core.designsystem.LocalOverlayState
 import com.fitstore.app.core.designsystem.LocalPillar
 import com.fitstore.app.core.designsystem.OverlayState
 import com.fitstore.app.core.designsystem.Pillar
+import com.fitstore.app.core.designsystem.LocalTaps
 import com.fitstore.app.core.designsystem.TabItem
+import com.fitstore.app.core.designsystem.Taps
 import com.fitstore.app.feature.body.BodyScreen
 import com.fitstore.app.feature.body.TransformationScreen
 import com.fitstore.app.feature.coach.CoachScreen
@@ -148,19 +152,26 @@ private fun MainApp() {
     val backdrop = rememberLayerBackdrop()
     val tab = Tabs.indexOfFirst { it.first == entry?.destination?.route }
 
-    CompositionLocalProvider(LocalOverlayState provides overlays) {
+    val taps = remember { Taps() }
+    val unfolding = remember { Unfolding() }
+    CompositionLocalProvider(LocalOverlayState provides overlays, LocalTaps provides taps, LocalUnfolding provides unfolding) {
         Box(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
+            Box(Modifier.fillMaxSize().layerBackdrop(backdrop).background(Fit.colors.ink)) {
                 NavHost(
                     nav,
                     startDestination = Routes.HOME,
                     enterTransition = {
-                        if (targetState.destination.route.isTab()) fadeIn(tween(220)) else slideInHorizontally(tween(320)) { it / 5 } + fadeIn(tween(220))
+                        if (targetState.destination.route.isTab()) { unfolding.swaps(targetState.id); fadeIn(tween(220)) }
+                        else { unfolding.opens(targetState.id, taps.fresh()); EnterTransition.None }
                     },
-                    exitTransition = { fadeOut(tween(180)) },
-                    popEnterTransition = { fadeIn(tween(220)) },
+                    exitTransition = {
+                        if (targetState.destination.route.isTab()) { unfolding.swaps(initialState.id); fadeOut(tween(180)) }
+                        else { unfolding.stays(initialState.id); ExitTransition.KeepUntilTransitionsFinished }
+                    },
+                    popEnterTransition = { if (initialState.destination.route.isTab()) { unfolding.swaps(targetState.id); fadeIn(tween(220)) } else EnterTransition.None },
                     popExitTransition = {
-                        if (initialState.destination.route.isTab()) fadeOut(tween(180)) else slideOutHorizontally(tween(280)) { it / 5 } + fadeOut(tween(180))
+                        if (initialState.destination.route.isTab()) fadeOut(tween(180))
+                        else { unfolding.closes(initialState.id); ExitTransition.KeepUntilTransitionsFinished }
                     },
                 ) { graph(go) }
             }
@@ -188,37 +199,40 @@ private fun MainApp() {
 
 private fun String?.isTab() = Tabs.any { it.first == this }
 
+/** A screen that unfolds from the card or button that was tapped. */
+private fun NavGraphBuilder.opened(route: String, content: @Composable () -> Unit) = composable(route) { entry -> Unfold(entry.id) { content() } }
+
 private fun NavGraphBuilder.graph(go: Navigator) {
-    composable(Routes.HOME) { HomeScreen(go) }
+    composable(Routes.HOME) { entry -> Unfold(entry.id) { HomeScreen(go) } }
 
-    composable(Routes.TRAIN) { TrainScreen(go) }
-    composable(Routes.LIBRARY) { LibraryScreen(go) }
-    composable("exercise/{id}") { ExerciseScreen(go) }
-    composable(Routes.SESSION) { SessionScreen(go) }
-    composable("session-report/{id}") { SessionReportScreen(go) }
-    composable("coach/{id}") { CoachScreen(go) }
+    composable(Routes.TRAIN) { entry -> Unfold(entry.id) { TrainScreen(go) } }
+    opened(Routes.LIBRARY) { LibraryScreen(go) }
+    opened("exercise/{id}") { ExerciseScreen(go) }
+    opened(Routes.SESSION) { SessionScreen(go) }
+    opened("session-report/{id}") { SessionReportScreen(go) }
+    opened("coach/{id}") { CoachScreen(go) }
 
-    composable(Routes.RUN) { RunScreen(go) }
-    composable(Routes.LIVE_RUN) { LiveRunScreen(go) }
-    composable(Routes.PLAN_RUN) { PlanRunScreen(go) }
-    composable("run-summary/{id}") { RunSummaryScreen(go) }
-    composable("run-share/{id}") { RunShareScreen(go) }
+    composable(Routes.RUN) { entry -> Unfold(entry.id) { RunScreen(go) } }
+    opened(Routes.LIVE_RUN) { LiveRunScreen(go) }
+    opened(Routes.PLAN_RUN) { PlanRunScreen(go) }
+    opened("run-summary/{id}") { RunSummaryScreen(go) }
+    opened("run-share/{id}") { RunShareScreen(go) }
 
-    composable(Routes.FOOD) { FoodScreen(go) }
-    composable(Routes.FOOD_ADD) { AddFoodScreen(go) }
-    composable(Routes.FOOD_SCAN) { FoodScanScreen(go) }
+    composable(Routes.FOOD) { entry -> Unfold(entry.id) { FoodScreen(go) } }
+    opened(Routes.FOOD_ADD) { AddFoodScreen(go) }
+    opened(Routes.FOOD_SCAN) { FoodScanScreen(go) }
 
-    composable(Routes.STORE) { StoreScreen(go) }
-    composable("product/{id}") { ProductScreen(go) }
-    composable(Routes.CART) { CartScreen(go) }
-    composable(Routes.CHECKOUT) { CheckoutScreen(go) }
-    composable(Routes.ORDERS) { OrdersScreen(go) }
-    composable("order/{id}") { OrderScreen(go) }
+    composable(Routes.STORE) { entry -> Unfold(entry.id) { StoreScreen(go) } }
+    opened("product/{id}") { ProductScreen(go) }
+    opened(Routes.CART) { CartScreen(go) }
+    opened(Routes.CHECKOUT) { CheckoutScreen(go) }
+    opened(Routes.ORDERS) { OrdersScreen(go) }
+    opened("order/{id}") { OrderScreen(go) }
 
-    composable(Routes.HEALTH) { HealthScreen(go) }
-    composable(Routes.REPORT) { ReportScreen(go) }
-    composable(Routes.PROFILE) { ProfileScreen(go) }
-    composable(Routes.SETTINGS) { SettingsScreen(go) }
-    composable(Routes.BODY) { BodyScreen(go) }
-    composable(Routes.BODY_CHANGE) { TransformationScreen(go) }
+    opened(Routes.HEALTH) { HealthScreen(go) }
+    opened(Routes.REPORT) { ReportScreen(go) }
+    opened(Routes.PROFILE) { ProfileScreen(go) }
+    opened(Routes.SETTINGS) { SettingsScreen(go) }
+    opened(Routes.BODY) { BodyScreen(go) }
+    opened(Routes.BODY_CHANGE) { TransformationScreen(go) }
 }

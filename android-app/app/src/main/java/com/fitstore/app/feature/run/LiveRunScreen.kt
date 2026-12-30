@@ -38,6 +38,8 @@ import com.fitstore.app.core.designsystem.MapPin
 import com.fitstore.app.core.designsystem.Pillar
 import com.fitstore.app.core.designsystem.ProgressLine
 import com.fitstore.app.core.designsystem.SampleNote
+import com.fitstore.app.core.designsystem.SplitButton
+import com.fitstore.app.core.designsystem.SplitPart
 import com.fitstore.app.core.designsystem.Stat
 import com.fitstore.app.core.designsystem.StatRow
 import com.fitstore.app.core.designsystem.ToggleRow
@@ -105,6 +107,24 @@ fun LiveRunScreen(go: Navigator, vm: LiveRunViewModel = hiltViewModel()) {
             }
             FitMap("Live map. You are ${km(r.meters.toInt())} kilometres in.", focus, route = r.path, track = r.track, pins = pins, me = r.here, covered = 90.dp to (if (r.stops.isEmpty()) 330.dp else 395.dp), onMoved = { follow = false })
         },
+        overlay = {
+            GlassSheet(ending, "Finish this run?", { ending = false }) {
+                Text(if (r.meters < 20) "This run is too short to save." else "${km(r.meters.toInt())} km in ${clock(r.seconds)}.", style = Fit.type.bodyLarge, color = c.textMuted)
+                GlassButton(if (r.meters < 20) "End run" else "Save run", {
+                    if (!leaving) {
+                        leaving = true
+                        val id = vm.finish()
+                        if (id == null) go.back() else go.replace(Routes.runSummary(id))
+                    }
+                }, Modifier.fillMaxWidth())
+                GlassButton("Keep running", { ending = false; vm.resume() }, Modifier.fillMaxWidth(), ButtonKind.Glass)
+            }
+            GlassSheet(people, "Running with you", { people = false }) {
+                r.friends.forEach { f -> ListRow(f.name, detail = gap(r, r.friendMeters[f.id] ?: 0f), leading = { Avatar(f) }) }
+                ToggleRow("Share my live location", "Friends will see your dot until the run ends", r.sharing, vm::share)
+                SampleNote("These friends are examples. Your location is not sent to anyone yet.")
+            }
+        },
     ) {
         Row(Modifier.align(Alignment.TopCenter).systemBarsPadding().padding(14.dp).widthIn(max = 640.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             GlassIconButton(FitIcons.Back, "Back, the run keeps going", go::back)
@@ -144,32 +164,14 @@ fun LiveRunScreen(go: Navigator, vm: LiveRunViewModel = hiltViewModel()) {
             r.friends.minByOrNull { abs((r.friendMeters[it.id] ?: 0f) - r.meters) }?.let { f ->
                 ListRow(f.name, detail = gap(r, r.friendMeters[f.id] ?: 0f), leading = { Avatar(f) })
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (r.phase == RunPhase.Paused) {
-                    GlassButton("Resume", vm::resume, Modifier.weight(1f), icon = FitIcons.Play)
-                    GlassButton("Finish", { ending = true }, Modifier.weight(1f), ButtonKind.Danger, FitIcons.Stop)
-                } else {
-                    GlassButton("Pause", vm::pause, Modifier.weight(1f), icon = FitIcons.Pause)
-                }
-            }
+            SplitButton(
+                split = r.phase == RunPhase.Paused,
+                whole = SplitPart("Pause", FitIcons.Pause, Fit.accent, vm::pause),
+                left = SplitPart("Resume", FitIcons.Play, Fit.accent, vm::resume),
+                right = SplitPart("Finish", FitIcons.Stop, c.danger) { ending = true },
+            )
             MapCredits()
         }
-        }
-        GlassSheet(ending, "Finish this run?", { ending = false }) {
-            Text(if (r.meters < 20) "This run is too short to save." else "${km(r.meters.toInt())} km in ${clock(r.seconds)}.", style = Fit.type.bodyLarge, color = c.textMuted)
-            GlassButton(if (r.meters < 20) "End run" else "Save run", {
-                if (!leaving) {
-                    leaving = true
-                    val id = vm.finish()
-                    if (id == null) go.back() else go.replace(Routes.runSummary(id))
-                }
-            }, Modifier.fillMaxWidth())
-            GlassButton("Keep running", { ending = false; vm.resume() }, Modifier.fillMaxWidth(), ButtonKind.Glass)
-        }
-        GlassSheet(people, "Running with you", { people = false }) {
-            r.friends.forEach { f -> ListRow(f.name, detail = gap(r, r.friendMeters[f.id] ?: 0f), leading = { Avatar(f) }) }
-            ToggleRow("Share my live location", "Friends will see your dot until the run ends", r.sharing, vm::share)
-            SampleNote("These friends are examples. Your location is not sent to anyone yet.")
         }
     }
 }

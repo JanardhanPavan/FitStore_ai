@@ -54,6 +54,7 @@ import com.fitstore.app.core.designsystem.Pillar
 import com.fitstore.app.core.designsystem.ProgressLine
 import com.fitstore.app.core.designsystem.SectionHeader
 import com.fitstore.app.core.designsystem.Space
+import com.fitstore.app.core.designsystem.SheetAction
 import com.fitstore.app.core.designsystem.Stat
 import com.fitstore.app.core.designsystem.StatRow
 import com.fitstore.app.core.designsystem.Tag
@@ -146,7 +147,7 @@ fun HealthScreen(go: Navigator, vm: HealthViewModel = hiltViewModel()) {
     FitScreen(
         Pillar.Run, "Watch and health", onBack = go::back,
         overlay = {
-            GlassSheet(guide, "Connect your watch", { guide = false }) {
+            GlassSheet(guide, "Connect your watch", { guide = false }, SheetAction("Got it") { guide = false }) {
                 Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.m)) {
                     Guide.forEach { (brand, how) ->
                         Column {
@@ -155,7 +156,6 @@ fun HealthScreen(go: Navigator, vm: HealthViewModel = hiltViewModel()) {
                         }
                     }
                 }
-                GlassButton("Got it", { guide = false }, Modifier.fillMaxWidth())
             }
         },
     ) {
