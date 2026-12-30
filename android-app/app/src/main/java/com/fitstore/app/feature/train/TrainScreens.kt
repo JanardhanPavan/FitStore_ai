@@ -80,7 +80,8 @@ fun TrainScreen(go: Navigator, vm: TrainViewModel = hiltViewModel()) {
     var open by remember { mutableStateOf<WorkoutPlan?>(null) }
     var editing by remember { mutableStateOf<DayOfWeek?>(null) }
     var editingShown by remember { mutableStateOf(DayOfWeek.MONDAY) }
-    val today = remember(week) { vm.today() }
+    val date by vm.date.collectAsStateWithLifecycle()
+    val today = remember(week, date) { vm.planFor(date) }
     var shown by remember { mutableStateOf(vm.plans.first()) }
     FitScreen(
         Pillar.Train,
@@ -112,7 +113,7 @@ fun TrainScreen(go: Navigator, vm: TrainViewModel = hiltViewModel()) {
         }
         item(key = "today") {
             GlassCard(tint = Fit.accent.copy(alpha = 0.12f)) {
-                val day = LocalDate.now().dayOfWeek
+                val day = date.dayOfWeek
                 Text("Today, ${dayName(day)}", style = Fit.type.labelLarge, color = Fit.accent)
                 when {
                     today != null -> {
@@ -140,7 +141,7 @@ fun TrainScreen(go: Navigator, vm: TrainViewModel = hiltViewModel()) {
                     ListRow(
                         dayName(d), detail = WeekPlanner.name(muscles), onClick = { editingShown = d; editing = d },
                         leading = { IconBadge(if (muscles.isEmpty()) FitIcons.Moon else FitIcons.Dumbbell, if (muscles.isEmpty()) Fit.colors.textMuted else Fit.accent) },
-                        trailing = { if (d == LocalDate.now().dayOfWeek) Tag("Today"); Chevron() },
+                        trailing = { if (d == date.dayOfWeek) Tag("Today"); Chevron() },
                     )
                 }
             }

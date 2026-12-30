@@ -61,7 +61,6 @@ import com.fitstore.app.core.domain.dayOf
 import com.fitstore.app.core.domain.grouped
 import com.fitstore.app.core.domain.hoursMinutes
 import com.fitstore.app.core.domain.timeOf
-import com.fitstore.app.core.model.DayHealth
 import com.fitstore.app.core.model.DeviceKind
 import com.fitstore.app.core.model.HealthData
 import com.fitstore.app.core.model.HealthLink
@@ -246,7 +245,7 @@ fun HealthScreen(go: Navigator, vm: HealthViewModel = hiltViewModel()) {
                         Stat("${now ?: today.latestHeartRate ?: "--"}", if (now != null) "Heart rate now" else today.latestHeartRateAt?.let { "Heart rate, ${timeOf(it)}" } ?: "Heart rate", Modifier.weight(1f), unit = "bpm")
                         Stat("${today.restingHeartRate ?: "--"}", "Resting", Modifier.weight(1.3f), unit = "bpm")
                     }
-                    if (today == DayHealth()) Text("Nothing has arrived yet. Open your watch's app, let it sync, and check that it may write to Health Connect.", style = Fit.type.bodyMedium, color = Fit.colors.textMuted)
+                    if (today.isEmpty) Text("Nothing has arrived yet. Open your watch's app, let it sync, and check that it may write to Health Connect.", style = Fit.type.bodyMedium, color = Fit.colors.textMuted)
                 }
             }
             if (today.workouts.isNotEmpty()) {

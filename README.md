@@ -22,7 +22,7 @@ Workouts, running, food tracking and a fitness store in one Android app, so you 
 ## Features
 
 - **Train:** workouts with set tracking and rest timers, plus a camera form coach that counts reps and checks form
-- **Run:** real map with your live location, plans with a start, destination, time and distance, and GPS-measured runs
+- **Run:** real map with your live location, plans with a start, up to 8 stops, a destination, time and distance, and GPS-measured runs, walks and rides
 - **Food:** food and water log with daily calorie and protein targets
 - **Store:** product browsing, cart, checkout and order tracking
 - **Weekly report:** the week in charts, with product suggestions based on your own numbers
@@ -38,9 +38,10 @@ The app's screens are built. The app and the backend are not connected yet.
 | --- | --- |
 | Android app screens | Built |
 | Form coach | Built. Reads the camera on the phone and has a demo mode. Still needs testing on real phones |
-| Workout, food, cart and report logic | Works, but resets when the app is closed |
+| Workout, food and report logic | Works. Saved on the phone, and the daily numbers start fresh each day |
+| Cart | Works, but resets when the app is closed |
 | Products, orders and payments in the app | Sample data. No money is taken |
-| Runs and maps | Built: OpenStreetMap map, place search, walking routes and GPS runs. Friends on runs are still examples |
+| Runs and maps | Built: OpenStreetMap map, place search, routes with stops and GPS runs. Friends on runs are still examples |
 | Watch, band and chest strap data | Built: live heart rate over Bluetooth, daily data through Health Connect. Still needs testing with real watches |
 | Meal photo scan | Simulated |
 | Backend | Started: product list and user registration |

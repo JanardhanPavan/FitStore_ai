@@ -293,6 +293,8 @@ data class RunPlan(
     val startsAt: LocalDateTime?,
     val invited: List<Friend> = emptyList(),
     val sport: Sport = Sport.Run,
+    /** Places to pass on the way from [start] to [end], in order. */
+    val stops: List<Place> = emptyList(),
 )
 
 @Immutable
@@ -309,6 +311,9 @@ data class LiveRun(
     val title: String = "",
     /** The planned route, or empty for a run without a plan. */
     val path: List<GeoPoint> = emptyList(),
+    /** The planned stops, and how many of them the person has been to. */
+    val stops: List<Place> = emptyList(),
+    val stopsReached: Int = 0,
     val goalMeters: Int? = null,
     /** Where the person has really been. */
     val track: List<GeoPoint> = emptyList(),
@@ -389,4 +394,12 @@ data class DayHealth(
     val latestHeartRate: Int? = null,
     val latestHeartRateAt: LocalDateTime? = null,
     val workouts: List<WatchWorkout> = emptyList(),
-)
+    /** The day these values belong to. */
+    val date: LocalDate = LocalDate.now(),
+) {
+    /** True when no app has written anything yet. Zero steps alone don't count as data. */
+    val isEmpty: Boolean get() = copy(steps = steps?.takeIf { it > 0 }) == DayHealth(date = date)
+
+    /** The same values seen on [day]. A new day starts at 0 steps and without last night's sleep, until new data comes in. */
+    fun on(day: LocalDate): DayHealth = if (date == day) this else copy(steps = steps?.let { 0 }, sleepMinutes = null, date = day)
+}

@@ -149,7 +149,8 @@ interface PlacesRepository {
     suspend fun search(query: String, near: GeoPoint?): List<Place>
     /** The name of a spot on the map, or null when nothing is known there. */
     suspend fun nameOf(at: GeoPoint): Place?
-    suspend fun route(from: GeoPoint, to: GeoPoint, sport: Sport = Sport.Run): WalkRoute
+    /** The way through all [points], in their order: the start, any stops, then the destination. */
+    suspend fun route(points: List<GeoPoint>, sport: Sport = Sport.Run): WalkRoute
 }
 
 /** A watch, band or strap that sends its heart rate over Bluetooth. */

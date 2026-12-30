@@ -125,10 +125,9 @@ class FakePlaces @Inject constructor() : PlacesRepository {
 
     override suspend fun search(query: String, near: GeoPoint?): List<Place> { check(); return all.filter { it.name.contains(query, ignoreCase = true) } }
     override suspend fun nameOf(at: GeoPoint): Place? { check(); return Place("Laad Bazaar", "Hyderabad", at) }
-    override suspend fun route(from: GeoPoint, to: GeoPoint, sport: Sport): WalkRoute {
+    override suspend fun route(points: List<GeoPoint>, sport: Sport): WalkRoute {
         check()
-        val corner = GeoPoint(from.lat, to.lon + 0.004)
-        val path = listOf(from, corner, to)
+        val path = points.take(1) + points.zipWithNext { from, to -> listOf(GeoPoint(from.lat, to.lon + 0.004), to) }.flatten()
         return WalkRoute(path, lengthOf(path).toInt())
     }
 

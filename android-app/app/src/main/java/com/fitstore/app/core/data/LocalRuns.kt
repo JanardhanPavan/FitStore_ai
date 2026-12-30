@@ -6,6 +6,7 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.fitstore.app.core.domain.RunTracker
+import com.fitstore.app.core.domain.atStop
 import com.fitstore.app.core.model.Friend
 import com.fitstore.app.core.model.GeoPoint
 import com.fitstore.app.core.model.LiveRun
@@ -103,7 +104,7 @@ class LocalRunRepository @Inject constructor(
         tracker = RunTracker()
         ranMs = 0
         live.value = LiveRun(
-            RunPhase.Running, sport = sport, title = plan?.title ?: "Open ${sport.verb}", path = plan?.path.orEmpty(), goalMeters = plan?.goalMeters,
+            RunPhase.Running, sport = sport, title = plan?.title ?: "Open ${sport.verb}", path = plan?.path.orEmpty(), stops = plan?.stops.orEmpty(), goalMeters = plan?.goalMeters,
             friends = friends, sharing = share && friends.isNotEmpty(), friendMeters = friends.associate { it.id to 0f },
         )
         record()
@@ -123,6 +124,10 @@ class LocalRunRepository @Inject constructor(
                     val moved = SystemClock.elapsedRealtime() - fix.timeMs < 8_000 && tracker.add(fix)
                     live.update { it.copy(here = fix, meters = tracker.meters.toFloat(), track = if (moved) tracker.track.toList() else it.track) }
                     split()
+                    if (fix.accuracyM <= RunTracker.WORST_ACCURACY_M) live.update { r ->
+                        val next = r.stops.getOrNull(r.stopsReached)
+                        if (next != null && atStop(fix.at, next.at, r.path)) r.copy(stopsReached = r.stopsReached + 1) else r
+                    }
                 }
             }
             while (true) {
@@ -184,7 +189,7 @@ object RunFile {
     fun write(plans: List<RunPlan>, runs: List<RunRecord>): String = JSONObject()
         .put("plans", JSONArray(plans.map { p ->
             JSONObject().put("id", p.id).put("title", p.title).put("start", place(p.start)).put("end", p.end?.let(::place)).put("path", line(p.path))
-                .put("goal", p.goalMeters).put("at", p.startsAt?.toString()).put("with", with(p.invited)).put("sport", p.sport.name)
+                .put("goal", p.goalMeters).put("stops", JSONArray(p.stops.map(::place))).put("at", p.startsAt?.toString()).put("with", with(p.invited)).put("sport", p.sport.name)
         }))
         .put("runs", JSONArray(runs.map { r ->
             JSONObject().put("id", r.id).put("title", r.title).put("at", r.date.toString()).put("meters", r.meters).put("seconds", r.seconds).put("heart", r.avgHeartRate)
@@ -197,6 +202,8 @@ object RunFile {
             RunPlan(
                 p.getLong("id"), p.getString("title"), place(p.getJSONObject("start")), p.optJSONObject("end")?.let(::place), points(p.getJSONArray("path")),
                 p.getInt("goal"), if (p.has("at")) LocalDateTime.parse(p.getString("at")) else null, friends(p.getJSONArray("with")), sport(p),
+                // Plans saved before stops existed have none.
+                p.optJSONArray("stops")?.objects()?.map(::place).orEmpty(),
             )
         }
         val runs = json.getJSONArray("runs").objects().map { r ->

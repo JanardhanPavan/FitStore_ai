@@ -71,7 +71,16 @@ class RunViewModel @Inject constructor(private val repo: RunRepository, private 
     }
 }
 
-enum class PlanEnd(val label: String) { Start("Start"), Finish("Destination") }
+/** A spot of the plan: the start, the destination, or one of the stops between them. */
+sealed interface PlanEnd {
+    val label: String
+    /** For the middle of a sentence. */
+    val spoken: String
+
+    data object Start : PlanEnd { override val label = "Start"; override val spoken = "the start" }
+    data object Finish : PlanEnd { override val label = "Destination"; override val spoken = "the destination" }
+    data class Stop(val index: Int) : PlanEnd { override val label = "Stop ${index + 1}"; override val spoken = "stop ${index + 1}" }
+}
 
 sealed interface RouteState {
     data object None : RouteState
@@ -91,6 +100,8 @@ sealed interface SearchState {
 data class PlanState(
     val start: Place? = null,
     val finish: Place? = null,
+    /** Places to pass before the destination, in order. There are none without a destination. */
+    val stops: List<Place> = emptyList(),
     /** Which end the next tap on the map sets. */
     val picking: PlanEnd = PlanEnd.Finish,
     val route: RouteState = RouteState.None,
@@ -106,6 +117,8 @@ data class PlanState(
     val saved: Boolean = false,
     val sport: Sport = Sport.Run,
 ) {
+    /** Every chosen spot in the order it is visited. */
+    val spots: List<GeoPoint> get() = (listOf(start) + stops + finish).mapNotNull { it?.at }
     val path: List<GeoPoint> get() = (route as? RouteState.Ready)?.route?.path.orEmpty()
     private val oneWay: Int? get() = (route as? RouteState.Ready)?.route?.meters
     val routeMeters: Int? get() = oneWay?.let { if (roundTrip) it * 2 else it }
@@ -131,7 +144,7 @@ class PlanRunViewModel @Inject constructor(
     val search = MutableStateFlow<SearchState>(SearchState.Idle)
     private var searching: Job? = null
     private var routing: Job? = null
-    private var naming: Job? = null
+    private val naming = mutableMapOf<PlanEnd, Job>()
     private var startChosen = false
 
     /** The start is where the person stands, until they choose another one. */
@@ -181,26 +194,37 @@ class PlanRunViewModel @Inject constructor(
     fun tap(at: GeoPoint) {
         val end = state.value.picking
         put(end, Place("Pinned spot", coordinates(at), at))
-        naming?.cancel()
-        naming = viewModelScope.launch {
+        naming[end]?.cancel()
+        naming[end] = viewModelScope.launch {
             val named = quietly { places.nameOf(at) } ?: return@launch
             state.update { s ->
                 fun Place?.withName() = if (this?.at == at) copy(name = named.name, detail = named.detail) else this
-                s.copy(start = s.start.withName(), finish = s.finish.withName())
+                s.copy(start = s.start.withName(), finish = s.finish.withName(), stops = s.stops.mapNotNull { it.withName() })
             }
         }
     }
 
     fun clear(end: PlanEnd) {
         if (end == PlanEnd.Start) startChosen = true
-        state.update { (if (end == PlanEnd.Start) it.copy(start = null) else it.copy(finish = null)).copy(picking = end) }
+        state.update { s ->
+            when (end) {
+                PlanEnd.Start -> s.copy(start = null, picking = end)
+                // Without its destination the run ends at the last stop.
+                PlanEnd.Finish -> s.copy(finish = s.stops.lastOrNull(), stops = s.stops.dropLast(1), picking = end)
+                is PlanEnd.Stop -> s.copy(stops = s.stops.filterIndexed { i, _ -> i != end.index }, picking = PlanEnd.Finish)
+            }
+        }
         route()
     }
 
     private fun put(end: PlanEnd, place: Place, advance: Boolean = true) {
         if (end == PlanEnd.Start) startChosen = place.name != HERE
         state.update { s ->
-            val next = if (end == PlanEnd.Start) s.copy(start = place) else s.copy(finish = place)
+            val next = when (end) {
+                PlanEnd.Start -> s.copy(start = place)
+                PlanEnd.Finish -> s.copy(finish = place)
+                is PlanEnd.Stop -> s.copy(stops = if (end.index < s.stops.size) s.stops.mapIndexed { i, old -> if (i == end.index) place else old } else s.stops + place)
+            }
             if (!advance) next else next.copy(picking = if (next.finish == null) PlanEnd.Finish else if (next.start == null) PlanEnd.Start else end)
         }
         route(quiet = !advance)
@@ -209,15 +233,14 @@ class PlanRunViewModel @Inject constructor(
     /** [quiet] keeps the old route in view until the new one is there, for a start that only follows the person's steps. */
     fun route(quiet: Boolean = false) {
         routing?.cancel()
-        val from = state.value.start?.at
-        val to = state.value.finish?.at
-        if (from == null || to == null) {
+        val spots = state.value.spots
+        if (state.value.start == null || state.value.finish == null) {
             state.update { it.copy(route = RouteState.None) }
             return
         }
         if (!quiet || state.value.route !is RouteState.Ready) state.update { it.copy(route = RouteState.Loading) }
         routing = viewModelScope.launch {
-            val found = quietly { places.route(from, to, state.value.sport) }
+            val found = quietly { places.route(spots, state.value.sport) }
             state.update { it.copy(route = if (found == null) RouteState.Failed else RouteState.Ready(found)) }
         }
     }
@@ -236,8 +259,8 @@ class PlanRunViewModel @Inject constructor(
         val goal = s.goalMeters ?: return null
         val path = if (s.roundTrip) s.path + s.path.reversed().drop(1) else s.path
         // "Your location" would mean somewhere else next week.
-        val from = if (start.name == HERE) Place("where you planned it", coordinates(start.at), start.at) else start
-        return RunPlan(System.currentTimeMillis(), s.title.replace(HERE, "here"), from, s.finish, path, goal, s.startsAt, friends.filter { it.id in s.invited }, s.sport)
+        fun Place.fixed() = if (name == HERE) Place("where you planned it", coordinates(at), at) else this
+        return RunPlan(System.currentTimeMillis(), s.title.replace(HERE, "here"), start.fixed(), s.finish?.fixed(), path, goal, s.startsAt, friends.filter { it.id in s.invited }, s.sport, s.stops.map { it.fixed() })
     }
 
     /** Walks and runs follow footpaths; rides follow roads and cycle paths, so the route is asked for again. */
@@ -262,6 +285,7 @@ class PlanRunViewModel @Inject constructor(
 
     companion object {
         const val HERE = "Your location"
+        const val MAX_STOPS = 8
     }
 }
 

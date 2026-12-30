@@ -16,7 +16,9 @@ import android.os.Looper
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.metadata.Metadata
+import androidx.health.connect.client.testing.AggregationResult
 import androidx.health.connect.client.testing.FakeHealthConnectClient
+import androidx.health.connect.client.testing.stubs.stub
 import androidx.health.connect.client.testing.FakePermissionController
 import androidx.test.core.app.ApplicationProvider
 import com.fitstore.app.core.data.BluetoothWearableRepository
@@ -24,7 +26,6 @@ import com.fitstore.app.core.data.HealthReader
 import com.fitstore.app.core.data.HeartRateReading
 import com.fitstore.app.core.data.HeartRateService
 import com.fitstore.app.core.domain.HeartRate
-import com.fitstore.app.core.model.DayHealth
 import com.fitstore.app.core.model.DeviceKind
 import com.fitstore.app.core.model.HealthData
 import com.fitstore.app.core.model.WearableProblem
@@ -187,6 +188,8 @@ class WatchTest {
     fun `health connect data becomes today`() = runTest {
         val now = Instant.parse("2027-03-31T15:00:00Z")
         val client = FakeHealthConnectClient(permissionController = FakePermissionController(grantAll = true))
+        // No totals recorded yet.
+        client.overrides.aggregate = stub(AggregationResult())
         fun at(hoursAgo: Long) = now - Duration.ofHours(hoursAgo)
         client.insertRecords(
             listOf(
@@ -202,6 +205,8 @@ class WatchTest {
         assertEquals(41, day.workouts.single().minutes)
         // The rest was not recorded, so it stays unknown and is not shown as zero.
         assertNull(day.restingHeartRate)
-        assertEquals(DayHealth(), reader.day(now, emptySet()))
+        assertTrue(reader.day(now, emptySet()).isEmpty)
+        // Steps are shared but none are recorded yet today, so the day starts at zero.
+        assertEquals(0, day.steps)
     }
 }

@@ -30,6 +30,7 @@ import com.fitstore.app.core.designsystem.GlassButton
 import com.fitstore.app.core.designsystem.GlassIconButton
 import com.fitstore.app.core.designsystem.GlassSheet
 import com.fitstore.app.core.designsystem.GlassStage
+import com.fitstore.app.core.designsystem.IconBadge
 import com.fitstore.app.core.designsystem.ListRow
 import com.fitstore.app.core.designsystem.MapCredits
 import com.fitstore.app.core.designsystem.MapFocus
@@ -46,6 +47,7 @@ import com.fitstore.app.core.domain.along
 import com.fitstore.app.core.domain.clock
 import com.fitstore.app.core.domain.distance
 import com.fitstore.app.core.domain.km
+import com.fitstore.app.core.domain.metersBetween
 import com.fitstore.app.core.domain.pace
 import com.fitstore.app.core.domain.paceOrSpeed
 import com.fitstore.app.core.model.LiveRun
@@ -68,6 +70,18 @@ private fun signal(r: LiveRun, access: LocationAccess): String = when {
     else -> "GPS on, within ${r.here.accuracyM.roundToInt()} m"
 }
 
+/** The next stop and how far it is in a straight line, or that all of them are done. */
+@Composable
+private fun StopLine(r: LiveRun) {
+    val next = r.stops.getOrNull(r.stopsReached)
+    val away = r.here?.let { here -> next?.let { metersBetween(here.at, it.at).roundToInt() } }
+    ListRow(
+        next?.let { "Next stop: ${it.name}" } ?: if (r.stops.size == 1) "You reached your stop" else "You reached all ${r.stops.size} stops",
+        detail = next?.let { listOfNotNull("Stop ${r.stopsReached + 1} of ${r.stops.size}", away?.let { m -> "${distance(m)} away in a straight line" }).joinToString(", ") },
+        leading = { IconBadge(if (next == null) FitIcons.Check else FitIcons.MapPin, PinStop) },
+    )
+}
+
 private val TideMark = Color(0xFF5CC8F5)
 
 @Composable
@@ -85,11 +99,11 @@ fun LiveRunScreen(go: Navigator, vm: LiveRunViewModel = hiltViewModel()) {
         behind = {
             val at = r.here?.at
             val focus = remember(at, follow, r.path) { if (!follow) null else if (at != null) MapFocus(listOf(at), closest = 16.5) else if (r.path.isNotEmpty()) MapFocus(r.path) else null }
-            val pins = remember(r.path, r.friendMeters) {
-                listOfNotNull(r.path.firstOrNull()?.let { MapPin(it, "A", Color.White) }, r.path.lastOrNull()?.let { MapPin(it, "B", TideMark) }) +
+            val pins = remember(r.path, r.stops, r.friendMeters) {
+                listOfNotNull(r.path.firstOrNull()?.let { MapPin(it, "A", Color.White) }) + stopPins(r.stops) + listOfNotNull(r.path.lastOrNull()?.let { MapPin(it, "B", TideMark) }) +
                     r.friends.mapNotNull { f -> along(r.path, (r.friendMeters[f.id] ?: 0f).toDouble())?.let { MapPin(it, f.initials, Color(f.colorHex)) } }
             }
-            FitMap("Live map. You are ${km(r.meters.toInt())} kilometres in.", focus, route = r.path, track = r.track, pins = pins, me = r.here, covered = 90.dp to 330.dp, onMoved = { follow = false })
+            FitMap("Live map. You are ${km(r.meters.toInt())} kilometres in.", focus, route = r.path, track = r.track, pins = pins, me = r.here, covered = 90.dp to (if (r.stops.isEmpty()) 330.dp else 395.dp), onMoved = { follow = false })
         },
     ) {
         Row(Modifier.align(Alignment.TopCenter).systemBarsPadding().padding(14.dp).widthIn(max = 640.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -121,6 +135,7 @@ fun LiveRunScreen(go: Navigator, vm: LiveRunViewModel = hiltViewModel()) {
                     Text(if (r.meters >= goal) "You reached your ${distance(goal)}" else "${distance((goal - r.meters).toInt())} to go of ${distance(goal)}", style = Fit.type.labelMedium, color = c.textMuted)
                 }
             }
+            if (r.stops.isNotEmpty()) StopLine(r)
             StatRow {
                 paceOrSpeed(r.sport, r.currentPace).let { (v, u) -> Stat(v, if (r.sport.showsSpeed) "Speed now" else "Pace now", Modifier.weight(1f), unit = u) }
                 paceOrSpeed(r.sport, r.avgPace).let { (v, u) -> Stat(v, "Average", Modifier.weight(1f), unit = u) }

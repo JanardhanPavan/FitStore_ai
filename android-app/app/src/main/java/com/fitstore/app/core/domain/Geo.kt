@@ -3,6 +3,7 @@ package com.fitstore.app.core.domain
 import com.fitstore.app.core.model.Fix
 import com.fitstore.app.core.model.GeoPoint
 import com.fitstore.app.core.model.Place
+import com.fitstore.app.core.model.Sport
 import com.fitstore.app.core.model.WalkRoute
 import java.net.URLEncoder
 import java.util.Locale
@@ -47,6 +48,16 @@ fun along(path: List<GeoPoint>, meters: Double): GeoPoint? {
     }
     return path.last()
 }
+
+/** How close counts as having been at a stop. */
+private const val STOP_REACHED_M = 40.0
+
+/**
+ * Whether someone standing at [here] is at [stop]. A stop inside a park or a building can't be reached exactly, so the
+ * spot where [path] passes closest to it counts too.
+ */
+fun atStop(here: GeoPoint, stop: GeoPoint, path: List<GeoPoint>): Boolean =
+    metersBetween(here, stop) <= STOP_REACHED_M || path.minByOrNull { metersBetween(it, stop) }?.let { metersBetween(here, it) <= STOP_REACHED_M } == true
 
 fun coordinates(p: GeoPoint): String = String.format(Locale.US, "%.5f, %.5f", p.lat, p.lon)
 
@@ -131,8 +142,9 @@ object OpenMaps {
 
     fun nameUrl(at: GeoPoint): String = "$PHOTON/reverse?limit=1&lang=en&lat=${short(at.lat, 5)}&lon=${short(at.lon, 5)}"
 
-    fun routeUrl(from: GeoPoint, to: GeoPoint, sport: com.fitstore.app.core.model.Sport = com.fitstore.app.core.model.Sport.Run): String =
-        "${if (sport == com.fitstore.app.core.model.Sport.Ride) BIKE_ROUTER else ROUTER}/${short(from.lon, 5)},${short(from.lat, 5)};${short(to.lon, 5)},${short(to.lat, 5)}?overview=full&geometries=geojson"
+    /** One route through all [points], in their order. */
+    fun routeUrl(points: List<GeoPoint>, sport: Sport = Sport.Run): String =
+        (if (sport == Sport.Ride) BIKE_ROUTER else ROUTER) + points.joinToString(";", "/", "?overview=full&geometries=geojson") { "${short(it.lon, 5)},${short(it.lat, 5)}" }
 
     private fun short(value: Double, digits: Int) = String.format(Locale.US, "%.${digits}f", value)
 

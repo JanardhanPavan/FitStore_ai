@@ -7,6 +7,7 @@ import com.fitstore.app.core.data.WearableRepository
 import com.fitstore.app.core.data.WorkoutRepository
 import com.fitstore.app.core.domain.WeekPlan
 import com.fitstore.app.core.domain.WeekPlanner
+import com.fitstore.app.core.domain.today
 import com.fitstore.app.core.model.Beat
 import com.fitstore.app.core.model.Equipment
 import com.fitstore.app.core.model.Exercise
@@ -23,7 +24,9 @@ import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -36,7 +39,8 @@ class TrainViewModel @Inject constructor(private val repo: WorkoutRepository) : 
     val week: StateFlow<WeekPlan> = repo.week
     fun start(plan: WorkoutPlan) = repo.start(plan)
     fun setDay(day: DayOfWeek, muscles: Set<Muscle>) = repo.setDay(day, muscles)
-    fun today(): WorkoutPlan? = repo.planFor(LocalDate.now())
+    val date: StateFlow<LocalDate> = today().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LocalDate.now())
+    fun planFor(date: LocalDate): WorkoutPlan? = repo.planFor(date)
     /** A workout for one muscle group or a mix, started from the Train tab. */
     fun workoutFor(muscles: Set<Muscle>): WorkoutPlan? = WeekPlanner.workout(muscles, repo.exercises, LocalDate.now())
     fun count(muscle: Muscle): Int = repo.exercises.count { it.muscle == muscle }

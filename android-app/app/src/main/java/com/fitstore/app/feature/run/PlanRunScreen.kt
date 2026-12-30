@@ -7,13 +7,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -73,6 +76,7 @@ import kotlin.math.roundToInt
 
 private val PinWhite = Color.White
 private val PinTide = Color(0xFF5CC8F5)
+internal val PinStop = Color(0xFFFFD166)
 
 @Composable
 fun PlanRunScreen(go: Navigator, vm: PlanRunViewModel = hiltViewModel()) {
@@ -93,27 +97,40 @@ fun PlanRunScreen(go: Navigator, vm: PlanRunViewModel = hiltViewModel()) {
         if (!asked && access == LocationAccess.NotAllowed) askLocation()
         asked = true
     }
-    LaunchedEffect(s.path, s.start?.at, s.finish?.at) {
-        val points = s.path.ifEmpty { listOfNotNull(s.start?.at, s.finish?.at) }
+    LaunchedEffect(s.path, s.spots) {
+        val points = s.path.ifEmpty { s.spots }
         if (points.isNotEmpty()) focus = MapFocus(points)
     }
     LaunchedEffect(s.saved) { if (s.saved) go.back() }
 
+    // The row for a stop that is being chosen counts as well.
+    val stopRows = maxOf(s.stops.size, (s.picking as? PlanEnd.Stop)?.let { it.index + 1 } ?: 0)
+    val top = if (s.finish == null) 190.dp else (236 + 60 * stopRows).coerceAtMost(PANEL_DP + 70).dp
     GlassStage(
         Pillar.Run,
         behind = {
-            val pins = remember(s.start, s.finish) {
-                listOfNotNull(s.start?.takeIf { it.name != PlanRunViewModel.HERE }?.let { MapPin(it.at, "A", PinWhite) }, s.finish?.let { MapPin(it.at, "B", PinTide) })
+            val pins = remember(s.start, s.stops, s.finish) {
+                listOfNotNull(s.start?.takeIf { it.name != PlanRunViewModel.HERE }?.let { MapPin(it.at, "A", PinWhite) }) + stopPins(s.stops) +
+                    listOfNotNull(s.finish?.let { MapPin(it.at, "B", PinTide) })
             }
-            FitMap("Map. Tap a spot to set the ${s.picking.label.lowercase()}.", focus, route = s.path, pins = pins, me = here, covered = 190.dp to 300.dp, onTap = vm::tap)
+            FitMap("Map. Tap a spot to set ${s.picking.spoken}.", focus, route = s.path, pins = pins, me = here, covered = top to 300.dp, onTap = vm::tap)
         },
     ) {
         Row(Modifier.align(Alignment.TopCenter).systemBarsPadding().padding(14.dp).widthIn(max = 640.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             GlassIconButton(FitIcons.Back, "Go back", go::back)
-            Column(Modifier.weight(1f).floatingGlass(RoundedCornerShape(26.dp), solidity = 0.8f).padding(6.dp)) {
+            Column(Modifier.weight(1f).floatingGlass(RoundedCornerShape(26.dp), solidity = 0.8f).heightIn(max = PANEL_DP.dp).verticalScroll(rememberScrollState()).padding(6.dp)) {
                 EndRow("A", PinWhite, PlanEnd.Start, s.start, s.picking == PlanEnd.Start, "Choose a start", { vm.pick(PlanEnd.Start); searching = true }, { vm.clear(PlanEnd.Start) })
                 Hairline(Modifier.padding(start = 52.dp))
+                for (i in 0 until stopRows) {
+                    val stop = PlanEnd.Stop(i)
+                    EndRow("${i + 1}", PinStop, stop, s.stops.getOrNull(i), s.picking == stop, "Choose a stop", { vm.pick(stop); searching = true }, { vm.clear(stop) })
+                    Hairline(Modifier.padding(start = 52.dp))
+                }
                 EndRow("B", PinTide, PlanEnd.Finish, s.finish, s.picking == PlanEnd.Finish, "Search a destination", { vm.pick(PlanEnd.Finish); searching = true }, { vm.clear(PlanEnd.Finish) })
+                if (s.finish != null && stopRows < PlanRunViewModel.MAX_STOPS) {
+                    Hairline(Modifier.padding(start = 52.dp))
+                    GlassButton("Add a stop", { vm.pick(PlanEnd.Stop(s.stops.size)); searching = true }, Modifier.padding(6.dp), ButtonKind.Glass, FitIcons.Plus)
+                }
             }
         }
         Column(Modifier.align(Alignment.BottomCenter).systemBarsPadding().padding(14.dp).widthIn(max = 640.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -142,6 +159,13 @@ fun PlanRunScreen(go: Navigator, vm: PlanRunViewModel = hiltViewModel()) {
         GlassSheet(details, "Time and distance", { details = false }) { DetailsSheet(vm, s) { details = false } }
     }
 }
+
+/** The two ends, about three stops and the button. More than that scrolls, so the map stays in view. */
+private const val PANEL_DP = 330
+
+internal fun stopPins(stops: List<Place>) = stops.mapIndexed { i, stop -> MapPin(stop.at, "${i + 1}", PinStop) }
+
+internal fun stopCount(stops: Int) = if (stops == 1) "1 stop" else "$stops stops"
 
 @Composable
 private fun EndRow(letter: String, color: Color, end: PlanEnd, place: Place?, active: Boolean, hint: String, onClick: () -> Unit, onClear: () -> Unit) {
@@ -190,7 +214,7 @@ private fun RouteLine(s: PlanState, onRetry: () -> Unit) {
 private fun explain(s: PlanState): String {
     val route = s.routeMeters ?: return ""
     val goal = s.goalMeters ?: route
-    val way = if (s.roundTrip) "there and back" else "on foot"
+    val way = (if (s.roundTrip) "there and back" else "on foot") + if (s.stops.isEmpty()) "" else ", with ${stopCount(s.stops.size)}"
     return when {
         goal > route + 50 -> "${distance(route)} $way. Then keep going until you reach ${distance(goal)}."
         goal < route - 50 -> "${distance(route)} $way. You reach your ${distance(goal)} before the end."
@@ -221,7 +245,7 @@ private fun SearchSheet(vm: PlanRunViewModel, end: PlanEnd, located: Boolean, on
                 onClick = { if (access != LocationAccess.Ready) onAsk() else if (located) { vm.useHere(); onDone() } },
                 leading = { IconBadge(FitIcons.Locate, Fit.accent) },
             )
-            ListRow("Choose on the map", detail = "Tap the spot for the ${end.label.lowercase()}", onClick = onDone, leading = { IconBadge(FitIcons.MapPin, Fit.accent) })
+            ListRow("Choose on the map", detail = "Tap the spot for ${end.spoken}", onClick = onDone, leading = { IconBadge(FitIcons.MapPin, Fit.accent) })
         }
         SearchState.Busy -> Loading("Searching", size = 44.dp)
         SearchState.Failed -> {

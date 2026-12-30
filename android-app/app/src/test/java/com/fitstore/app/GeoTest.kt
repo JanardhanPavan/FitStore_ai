@@ -5,6 +5,7 @@ import com.fitstore.app.core.data.SampleFriends
 import com.fitstore.app.core.domain.OpenMaps
 import com.fitstore.app.core.domain.RunTracker
 import com.fitstore.app.core.domain.along
+import com.fitstore.app.core.domain.atStop
 import com.fitstore.app.core.domain.cameraFor
 import com.fitstore.app.core.domain.lengthOf
 import com.fitstore.app.core.domain.metersBetween
@@ -109,10 +110,30 @@ class GeoTest {
     @Test
     fun savedRunsComeBackTheSame() {
         val plans = listOf(
-            RunPlan(1, "Run to \"the\" lake", Place("Home", "Street 1", home), Place("Lake", "", north(900.0)), listOf(home, north(900.0)), 900, LocalDateTime.of(2027, 1, 2, 6, 30), SampleFriends.take(2)),
+            RunPlan(1, "Run to \"the\" lake", Place("Home", "Street 1", home), Place("Lake", "", north(900.0)), listOf(home, north(900.0)), 900, LocalDateTime.of(2027, 1, 2, 6, 30), SampleFriends.take(2), stops = listOf(Place("Cafe", "MG Road", north(300.0)), Place("Park", "", north(600.0)))),
             RunPlan(2, "5 km", Place("Home", "", home), null, emptyList(), 5_000, null),
         )
         val runs = listOf(RunRecord(3, "Open run", LocalDateTime.of(2026, 12, 30, 7, 0), 1_800, 600, null, listOf(333), 126, listOf(home, north(1_800.0))))
         assertEquals(plans to runs, RunFile.read(RunFile.write(plans, runs)))
+        // Plans saved by an older version have no stops.
+        val old = org.json.JSONObject(RunFile.write(plans, runs)).apply { getJSONArray("plans").let { p -> for (i in 0 until p.length()) p.getJSONObject(i).remove("stops") } }
+        assertEquals(plans.map { it.copy(stops = emptyList()) } to runs, RunFile.read(old.toString()))
+    }
+
+    @Test
+    fun aRouteGoesThroughEveryStopInOrder() {
+        val url = OpenMaps.routeUrl(listOf(home, GeoPoint(17.38, 78.48), GeoPoint(17.4239, 78.4738)))
+        assertTrue(url, url.endsWith("/foot/78.47470,17.36160;78.48000,17.38000;78.47380,17.42390?overview=full&geometries=geojson"))
+    }
+
+    @Test
+    fun aStopCountsOnceSomeoneIsThere() {
+        assertTrue(atStop(north(270.0), north(300.0), emptyList()))
+        assertTrue(!atStop(north(200.0), north(300.0), emptyList()))
+        // The stop lies 150 m off the road. Passing it on the road counts.
+        val inside = GeoPoint(north(300.0).lat, home.lon + 150 / 106_000.0)
+        val road = listOf(home, north(300.0), north(900.0))
+        assertTrue(atStop(north(290.0), inside, road))
+        assertTrue(!atStop(north(200.0), inside, road))
     }
 }

@@ -33,6 +33,9 @@ import com.fitstore.app.core.data.LocationAccess
 import com.fitstore.app.core.data.RunFile
 import com.fitstore.app.core.data.SamplePlans
 import com.fitstore.app.core.data.ThemeChoice
+import com.fitstore.app.core.model.GeoPoint
+import com.fitstore.app.core.model.Place
+import com.fitstore.app.core.model.RunPlan
 import com.fitstore.app.core.model.SessionExercise
 import com.fitstore.app.core.model.SetEntry
 import com.fitstore.app.core.model.WorkoutSession
@@ -469,6 +472,88 @@ class AppWalkTest {
         see("That time has already passed.")
         tap("Done")
         rule.onAllNodes(saveIsReady).assertCountEquals(0)
+    }
+
+    private fun tapMap(x: Float, y: Float) {
+        rule.onNode(hasContentDescription("Map. Tap a spot", substring = true)).performTouchInput { click(Offset(width * x, height * y)) }
+        pass(1_500)
+    }
+
+    @Test
+    fun planWithStops() {
+        allowLocation()
+        tap("Run")
+        tap(hasText("Plan a route"))
+        see("Your location")
+        // Stops come after the destination is known.
+        rule.onAllNodes(hasText("Add a stop")).assertCountEquals(0)
+        tap("Search a destination")
+        rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("hussain")
+        pass(1_000)
+        tap("Hussain Sagar")
+        pass(1_000)
+        val direct = shownKm()
+
+        // One stop by search, one by a tap on the map.
+        tap("Add a stop")
+        rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("kbr")
+        pass(1_000)
+        tap("KBR National Park")
+        pass(1_000)
+        see(hasText("with 1 stop.", substring = true))
+        assertTrue(shownKm() > direct)
+        tap("Add a stop")
+        tap("Choose on the map")
+        see("Choose a stop")
+        tapMap(0.5f, 0.55f)
+        see("Laad Bazaar")
+        see(hasText("with 2 stops.", substring = true))
+        snap("16j-stops")
+
+        // Removing the destination ends the run at the last stop.
+        tap("Clear destination")
+        pass(1_000)
+        see(hasText("with 1 stop.", substring = true))
+        tap("Clear stop 1")
+        pass(1_000)
+        rule.onAllNodes(hasText("with", substring = true) and hasText("stop", substring = true)).assertCountEquals(0)
+        tap("Add a stop")
+        rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("kbr")
+        pass(1_000)
+        tap("KBR National Park")
+        pass(1_000)
+        tap("Save plan")
+        see("Run to Laad Bazaar")
+        see(hasText("with 1 stop", substring = true))
+        snap("16k-stops-saved")
+    }
+
+    private fun shownKm(): Float {
+        val line = rule.onAllNodes(hasText("on foot", substring = true)).fetchSemanticsNodes().first().config[androidx.compose.ui.semantics.SemanticsProperties.Text].first().text
+        return line.substringBefore(" km").toFloat()
+    }
+
+    @Test
+    fun runPastAStop() {
+        allowLocation()
+        val from = FakeLocation.CHARMINAR
+        fun north(m: Int) = GeoPoint(from.lat + m / 111_195.0, from.lon)
+        val plan = RunPlan(1, "Run to the lake", Place("Charminar", "", from), Place("Lake", "", north(2_000)), listOf(from, north(150), north(700), north(2_000)), 2_000, null,
+            stops = listOf(Place("Tea stall", "", north(150)), Place("Park gate", "", north(700))))
+        rule.activity.runs.save(plan)
+        tap("Run")
+        see("Run to the lake")
+        rule.onAllNodes(hasText("Start run") and hasClickAction()).onLast().performClick()
+        rule.waitForIdle()
+        see(hasText("with 2 stops.", substring = true))
+        rule.onAllNodes(hasText("Start run") and hasClickAction()).onLast().performClick()
+        see("Next stop: Tea stall")
+        pass(60_000)
+        see("Next stop: Park gate")
+        see(hasText("Stop 2 of 2", substring = true))
+        snap("18b-live-stops")
+        pass(200_000)
+        see("You reached all 2 stops")
     }
 
     @Test

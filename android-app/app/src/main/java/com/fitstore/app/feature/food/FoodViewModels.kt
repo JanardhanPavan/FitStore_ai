@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.fitstore.app.core.data.AccountRepository
 import com.fitstore.app.core.data.FoodRepository
 import com.fitstore.app.core.data.on
+import com.fitstore.app.core.domain.today
 import com.fitstore.app.core.model.FoodDay
 import com.fitstore.app.core.model.FoodEntry
 import com.fitstore.app.core.model.FoodItem
@@ -37,16 +38,17 @@ data class FoodState(val date: LocalDate, val day: FoodDay, val week: List<FoodD
 
 @HiltViewModel
 class FoodViewModel @Inject constructor(account: AccountRepository, private val repo: FoodRepository) : ViewModel() {
-    private val picked = MutableStateFlow(LocalDate.now())
+    /** An earlier day the person opened. Null follows today, also past midnight. */
+    private val picked = MutableStateFlow<LocalDate?>(null)
     private val removed = MutableStateFlow<FoodEntry?>(null)
 
-    val state: StateFlow<FoodState?> = combine(repo.days, picked, account.profile, removed) { days, date, profile, gone ->
-        val today = LocalDate.now()
+    val state: StateFlow<FoodState?> = combine(repo.days, picked, account.profile, removed, today()) { days, earlier, profile, gone, today ->
+        val date = earlier ?: today
         FoodState(date, days.on(date), (6 downTo 0).map { days.on(today.minusDays(it.toLong())) }, profile.targets, gone)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun pick(date: LocalDate) {
-        picked.value = date
+        picked.value = date.takeIf { it != LocalDate.now() }
     }
 
     fun water(ml: Int) = repo.addWater(ml)

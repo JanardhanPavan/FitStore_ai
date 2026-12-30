@@ -90,7 +90,7 @@ class HealthReader(private val client: HealthConnectClient, private val zone: Zo
         fun back(days: Long) = TimeRangeFilter.between(now - Duration.ofDays(days), now)
 
         // Health Connect adds these up itself and leaves out steps counted by both the phone and the watch.
-        val steps = if (HealthData.Steps in allowed) quietly { client.aggregate(AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), TimeRangeFilter.between(midnight, now)))[StepsRecord.COUNT_TOTAL]?.toInt() } else null
+        val steps = if (HealthData.Steps in allowed) quietly { client.aggregate(AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), TimeRangeFilter.between(midnight, now)))[StepsRecord.COUNT_TOTAL]?.toInt() ?: 0 } else null
         val sleep = if (HealthData.Sleep in allowed) quietly {
             // From noon yesterday, so a night that began early still counts in full.
             val from = midnight - Duration.ofHours(12)
@@ -112,7 +112,7 @@ class HealthReader(private val client: HealthConnectClient, private val zone: Zo
                 WatchWorkout(it.metadata.id, name, it.startTime.local(), Duration.between(it.startTime, it.endTime).toMinutes().toInt(), nameOf(it.metadata.dataOrigin))
             }
         } else null
-        return DayHealth(steps, resting, sleep, latest?.beatsPerMinute?.toInt(), latest?.time?.local(), workouts.orEmpty())
+        return DayHealth(steps, resting, sleep, latest?.beatsPerMinute?.toInt(), latest?.time?.local(), workouts.orEmpty(), now.local().toLocalDate())
     }
 }
 

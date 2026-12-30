@@ -103,7 +103,7 @@ fun RunScreen(go: Navigator, vm: RunViewModel = hiltViewModel()) {
         overlay = {
             GlassSheet(starting, setup.plan?.title ?: "Open ${setup.sport.verb}", { starting = false }) {
                 Text(
-                    setup.plan?.let { "${distance(it.goalMeters)} from ${it.start.name}." } ?: "${setup.sport.label} wherever you like. Your way and distance are recorded with GPS.",
+                    setup.plan?.let { "${distance(it.goalMeters)} from ${it.start.name}${via(it)}." } ?: "${setup.sport.label} wherever you like. Your way and distance are recorded with GPS.",
                     style = Fit.type.bodyMedium, color = Fit.colors.textMuted,
                 )
                 if (setup.plan?.path?.isNotEmpty() == true) {
@@ -171,6 +171,8 @@ fun RunScreen(go: Navigator, vm: RunViewModel = hiltViewModel()) {
     }
 }
 
+private fun via(plan: RunPlan) = if (plan.stops.isEmpty()) "" else ", with ${stopCount(plan.stops.size)}"
+
 @Composable
 private fun PlanCard(plan: RunPlan, onStart: () -> Unit, onDelete: () -> Unit) {
     GlassCard {
@@ -181,7 +183,7 @@ private fun PlanCard(plan: RunPlan, onStart: () -> Unit, onDelete: () -> Unit) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(plan.title, style = Fit.type.titleLarge, color = Fit.colors.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(plan.startsAt?.let { "${dayOf(it.toLocalDate())}, ${timeOf(it)}" } ?: "Any time", style = Fit.type.bodyMedium, color = Fit.accent)
-                Text("${plan.sport.label}, ${distance(plan.goalMeters)} from ${plan.start.name}", style = Fit.type.bodySmall, color = Fit.colors.textMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text("${plan.sport.label}, ${distance(plan.goalMeters)} from ${plan.start.name}${via(plan)}", style = Fit.type.bodySmall, color = Fit.colors.textMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             GlassIconButton(FitIcons.Close, "Delete ${plan.title}", onDelete, size = 44.dp, floating = false)
         }

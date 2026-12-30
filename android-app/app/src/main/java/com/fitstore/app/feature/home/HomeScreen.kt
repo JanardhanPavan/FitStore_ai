@@ -61,7 +61,6 @@ import com.fitstore.app.core.designsystem.ProductArt
 import com.fitstore.app.core.designsystem.ProgressLine
 import com.fitstore.app.core.designsystem.RingValue
 import com.fitstore.app.core.designsystem.Rings
-import com.fitstore.app.core.designsystem.SampleNote
 import com.fitstore.app.core.designsystem.SectionHeader
 import com.fitstore.app.core.designsystem.Space
 import com.fitstore.app.core.designsystem.Stat
@@ -73,6 +72,7 @@ import com.fitstore.app.core.domain.WeeklyReportBuilder
 import com.fitstore.app.core.domain.greeting
 import com.fitstore.app.core.domain.grouped
 import com.fitstore.app.core.domain.rupees
+import com.fitstore.app.core.domain.today
 import com.fitstore.app.core.model.Beat
 import com.fitstore.app.core.model.DayHealth
 import com.fitstore.app.core.model.FoodDay
@@ -129,12 +129,11 @@ class HomeViewModel @Inject constructor(
     /** Live from a connected watch, band or strap. */
     val beat: StateFlow<Beat?> = watch.heartRate
     private val training = combine(workouts.history, workouts.active, runs.history) { h, a, r -> Triple(h, a, r) }
-    // A new tick after a pull or when the app comes back, so "today" moves on after midnight.
-    private val health2 = combine(health.today, workouts.week, refresher.ticks) { h, w, _ -> h to w }
+    // The date moves on by itself at midnight, and a tick after a pull or when the app comes back looks again.
+    private val day = combine(health.today, workouts.week, today(), refresher.ticks) { h, w, date, _ -> Triple(h.on(date), w, date) }
     private val products = flow { emit(emptyList<Product>()); emit(catalog.products()) }
 
-    val state: StateFlow<HomeState?> = combine(account.profile, combine(food.days, products, ::Pair), training, orders.orders, health2) { profile, (days, list), (history, active, runList), allOrders, (health, week) ->
-        val today = LocalDate.now()
+    val state: StateFlow<HomeState?> = combine(account.profile, combine(food.days, products, ::Pair), training, orders.orders, day) { profile, (days, list), (history, active, runList), allOrders, (health, week, today) ->
         val next = (1..7L).map { today.plusDays(it) }.firstOrNull { !week[it.dayOfWeek].isNullOrEmpty() }
         HomeState(
             profile, days.on(today), health,
@@ -215,7 +214,7 @@ fun HomeScreen(go: Navigator, vm: HomeViewModel = hiltViewModel(), updates: Upda
             GlassCard(onClick = { go.to(Routes.REPORT) }) {
                 Text(s.report.headline, style = Fit.type.titleMedium, color = Fit.colors.text)
                 BarChart(
-                    s.report.days.map { Bar(it.date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH).take(2), it.burned.toFloat(), if (it.burned > 0) "${it.burned}" else "", it.date == LocalDate.now()) },
+                    s.report.days.map { Bar(it.date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH).take(2), it.burned.toFloat(), if (it.burned > 0) "${it.burned}" else "", it.date == s.report.days.last().date) },
                     "Calories burned this week, ${s.report.burned} in total", height = 104.dp,
                 )
                 Text("Calories burned in workouts and runs, estimated", style = Fit.type.labelSmall, color = Fit.colors.textMuted)
@@ -236,7 +235,6 @@ fun HomeScreen(go: Navigator, vm: HomeViewModel = hiltViewModel(), updates: Upda
                 }
             }
         }
-        item(key = "note") { SampleNote("Showing sample history until your own data comes in.", Modifier.padding(top = Space.s)) }
     }
 }
 
