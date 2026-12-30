@@ -389,6 +389,12 @@ object FitIcons {
         "M3 5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
     )
 
+    val Locate: ImageVector by icon(
+        "M2 12h3M19 12h3M12 2v3M12 19v3",
+        "M5 12a7 7 0 1 0 14 0a7 7 0 1 0 -14 0",
+        "M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
+    )
+
     val Share: ImageVector by icon(
         "M15 5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
         "M3 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",

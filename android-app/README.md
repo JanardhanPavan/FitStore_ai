@@ -22,7 +22,7 @@ The first sync downloads the Android 37.2 SDK and the libraries, so it takes a f
 | Body figure | Made from height, weight and target weight. It is always in good shape and builds up with finished sets. It is a goal, not a measurement. |
 | Workout, food, cart and report logic | Real, kept in memory. It resets when the app is closed. |
 | Products, orders, courier, payments | Sample data. Nothing is charged. |
-| Runs, friends, map | Simulated run on a drawn map. No GPS yet. |
+| Runs and map | Real. OpenStreetMap streets with your live location. Plan a run by searching or tapping the start and destination, with a walking route, time and distance. Runs are measured with GPS, also with the screen off, and saved on the phone. Friends on runs are examples. |
 | Live heart rate | Real. Reads any watch, band or chest strap that follows the Bluetooth heart rate standard, while the app is open. |
 | Steps, sleep, heart rate and watch workouts | Real. Read from Health Connect, where watch apps such as Samsung Health, Garmin Connect, Mi Fitness and Zepp can put them. Nothing is uploaded. |
 | Meal photo scan | Simulated. |
@@ -55,12 +55,12 @@ The app looks for it when it is opened, at most every half hour. The release not
 
 The update check asks GitHub for the public release list. It sends no profile or fitness data.
 
+The map loads streets from OpenFreeMap. Place search goes to Photon (komoot) and walking routes to the OSRM server of FOSSGIS, all free OpenStreetMap services. They see the area on screen, the words searched and the two ends of a route, but no account details. Your GPS track stays on the phone.
+
 Camera pictures are read on the phone and are never saved or uploaded. People are found by a small network inside the app (EfficientDet-Lite0 on LiteRT). The pose library is Google ML Kit, which can send Google usage statistics such as speed and errors, but not pictures.
 
 ## Next
 
 1. Connect the store, orders and accounts to `fitstore-core`.
-2. Real GPS runs and map tiles.
-3. Watch and Health Connect data.
-4. Meal photo recognition on the server.
-5. Release: app signing and a store listing.
+2. Meal photo recognition on the server.
+3. Friends and shared runs through the backend.

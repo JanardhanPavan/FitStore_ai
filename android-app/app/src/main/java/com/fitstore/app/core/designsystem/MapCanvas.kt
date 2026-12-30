@@ -53,8 +53,7 @@ private fun planCity(seed: Int): CityPlan {
 }
 
 /**
- * A drawn city map. It stands in for real map tiles until a map provider is chosen, and takes the
- * same inputs a real one needs: a route, how much of it is done, and who is where on it.
+ * A drawn city that does not exist, for the sample courier and the welcome page. Runs use the real [FitMap].
  */
 @Composable
 fun MapCanvas(

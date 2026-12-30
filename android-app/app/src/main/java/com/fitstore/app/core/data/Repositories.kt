@@ -8,18 +8,21 @@ import com.fitstore.app.core.model.DayHealth
 import com.fitstore.app.core.model.Exercise
 import com.fitstore.app.core.model.FoodDay
 import com.fitstore.app.core.model.FoodItem
+import com.fitstore.app.core.model.Fix
 import com.fitstore.app.core.model.Friend
+import com.fitstore.app.core.model.GeoPoint
 import com.fitstore.app.core.model.HealthAccess
 import com.fitstore.app.core.model.LiveRun
 import com.fitstore.app.core.model.Meal
 import com.fitstore.app.core.model.Order
 import com.fitstore.app.core.model.PaymentMethod
+import com.fitstore.app.core.model.Place
 import com.fitstore.app.core.model.Product
 import com.fitstore.app.core.model.Profile
+import com.fitstore.app.core.model.RunPlan
 import com.fitstore.app.core.model.RunRecord
-import com.fitstore.app.core.model.RunRoute
 import com.fitstore.app.core.model.SetEntry
-import com.fitstore.app.core.model.SharedRun
+import com.fitstore.app.core.model.WalkRoute
 import com.fitstore.app.core.model.Wearable
 import com.fitstore.app.core.model.WearableState
 import com.fitstore.app.core.model.WorkoutPlan
@@ -107,19 +110,37 @@ interface FoodRepository {
 }
 
 interface RunRepository {
-    val routes: List<RunRoute>
     val friends: List<Friend>
     val history: StateFlow<List<RunRecord>>
-    val sharedRuns: StateFlow<List<SharedRun>>
+    val plans: StateFlow<List<RunPlan>>
     val live: StateFlow<LiveRun>
-    fun setJoined(id: String, joined: Boolean)
-    fun plan(title: String, route: RunRoute, startsAt: LocalDateTime, invited: List<Friend>)
-    fun start(route: RunRoute, friends: List<Friend>, share: Boolean)
+    fun save(plan: RunPlan)
+    fun delete(id: Long)
+    /** Starts recording. Without a [plan] it is an open run from wherever the person is. */
+    fun start(plan: RunPlan?, friends: List<Friend>, share: Boolean)
     fun pause()
     fun resume()
     fun setSharing(on: Boolean)
     /** Returns null when the run was too short to keep. */
     fun finish(): RunRecord?
+}
+
+enum class LocationAccess { NotAllowed, Off, Ready }
+
+/** Where the phone is. It only listens while something collects [here]. */
+interface LocationRepository {
+    val access: StateFlow<LocationAccess>
+    val here: StateFlow<Fix?>
+    /** Call after the person answered the permission question or came back from the phone's settings. */
+    fun refresh()
+}
+
+/** Place search and walking routes. These need the internet and throw when it is missing. */
+interface PlacesRepository {
+    suspend fun search(query: String, near: GeoPoint?): List<Place>
+    /** The name of a spot on the map, or null when nothing is known there. */
+    suspend fun nameOf(at: GeoPoint): Place?
+    suspend fun route(from: GeoPoint, to: GeoPoint): WalkRoute
 }
 
 /** A watch, band or strap that sends its heart rate over Bluetooth. */

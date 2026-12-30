@@ -2,6 +2,7 @@ package com.fitstore.app
 
 import android.content.Intent
 import android.os.Looper
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -11,6 +12,8 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
@@ -21,10 +24,13 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
 import com.fitstore.app.core.data.LocalBodyRepository
+import com.fitstore.app.core.data.LocationAccess
+import com.fitstore.app.core.data.RunFile
 import com.fitstore.app.core.data.SamplePlans
 import com.fitstore.app.core.data.ThemeChoice
 import com.fitstore.app.core.model.SessionExercise
@@ -360,29 +366,138 @@ class AppWalkTest {
         snap("14-coach-summary")
     }
 
+    private fun allowLocation() {
+        shadowOf(rule.activity.application).grantPermissions(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION, android.Manifest.permission.POST_NOTIFICATIONS)
+        (rule.activity.location as FakeLocation).access.value = LocationAccess.Ready
+    }
+
+    private val saveIsReady = hasText("Save plan") and hasClickAction() and isEnabled()
+
     @Test
-    fun runs() {
+    fun planRunOnMap() {
+        allowLocation()
         tap("Run")
-        see("Run together")
+        see("Your plans")
+        for (old in listOf("Lake loop", "Park sprint", "Hill climb", "Easy evening", "Sunrise at the lake")) rule.onAllNodes(hasText(old, substring = true)).assertCountEquals(0)
+        pass(2_000)
         snap("15-run")
-        tap("Plan one")
-        see("Plan this run")
-        snap("16-plan-run")
-        tap("Close")
-        tap("Start run")
-        see("Ananya R")
-        tap("Ananya R")
-        see("Share my live location")
+        tap(hasText("Plan a run"))
+        // The start is the live location, without doing anything.
+        see("Your location")
+        snap("16-plan-empty")
+        rule.onAllNodes(saveIsReady).assertCountEquals(0)
+
+        tap("Search a destination")
+        see("Choose on the map")
+        snap("16b-search")
+        rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("zzzz")
+        pass(1_000)
+        see(hasText("Nothing found", substring = true))
+        rule.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("hussain")
+        pass(1_000)
+        see("Hussain Sagar")
+        snap("16c-results")
+        tap("Hussain Sagar")
+        pass(1_000)
+        see(hasText("on foot", substring = true))
+        see(saveIsReady)
+        snap("16d-route")
+
+        tap("Time")
+        see("Day")
+        tap("Tomorrow")
+        rule.onNodeWithContentDescription("Start time").performSemanticsAction(SemanticsActions.SetProgress) { it(18 * 12 + 6f) }
+        see("6:30 PM")
+        rule.onNodeWithContentDescription("Distance").performSemanticsAction(SemanticsActions.SetProgress) { it(24f) }
+        see("12.0 km")
+        snap("16e-details")
+        tap("Done")
+        see(hasText("keep going until you reach 12.0 km", substring = true))
+        tap("Save plan")
+        see("Run to Hussain Sagar")
+        see("Tomorrow, 6:30 PM")
+        snap("16f-saved")
+
+        // It is still there after the app was closed.
+        shadowOf(Looper.getMainLooper()).idle()
+        val file = java.io.File(rule.activity.filesDir, "runs.json")
+        rule.waitUntil(5_000) { pass(50); file.exists() }
+        assertEquals("Run to Hussain Sagar", RunFile.read(file.readText()).first.single().title)
+
+        tap("Delete Run to Hussain Sagar")
+        see("Run to Hussain Sagar deleted")
+        tap("Undo")
+        see("Tomorrow, 6:30 PM")
+        tap("Delete Run to Hussain Sagar")
+        rule.onAllNodes(hasText("Tomorrow, 6:30 PM")).assertCountEquals(0)
+        snap("16g-deleted")
+        rule.waitUntil(5_000) { pass(50); RunFile.read(file.readText()).first.isEmpty() }
+    }
+
+    @Test
+    fun tapTheMapForBothEnds() {
+        allowLocation()
+        tap("Run")
+        tap(hasText("Plan a run"))
+        see("Your location")
+        val map = rule.onNode(hasContentDescription("Map. Tap a spot", substring = true))
+        map.performTouchInput { click(Offset(width * 0.7f, height * 0.42f)) }
+        pass(1_500)
+        see("Laad Bazaar")
+        see(hasText("on foot", substring = true))
+        tap("Clear start")
+        rule.onNode(hasContentDescription("Map. Tap a spot", substring = true)).performTouchInput { click(Offset(width * 0.3f, height * 0.5f)) }
+        pass(1_500)
+        rule.onAllNodes(hasText("Laad Bazaar")).assertCountEquals(2)
+        see(saveIsReady)
+        snap("16h-tapped")
+        // A past time can't be saved.
+        tap("Time")
+        tap("Today")
+        rule.onNodeWithContentDescription("Start time").performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
+        see("That time has already passed.")
+        tap("Done")
+        rule.onAllNodes(saveIsReady).assertCountEquals(0)
+    }
+
+    @Test
+    fun runWithGps() {
+        allowLocation()
+        tap("Run")
+        rule.onAllNodes(hasText("Start run") and hasClickAction()).onFirst().performClick()
+        see("Open run")
         snap("17-who")
         rule.onAllNodes(hasText("Start run") and hasClickAction()).onLast().performClick()
         see("Pace now")
-        pass(20_000)
+        pass(60_000)
+        see(hasText("GPS on", substring = true))
         snap("18-live-run")
+        val live = rule.activity.runs.live.value
+        assertEquals(60f, live.seconds.toFloat(), 2f)
+        assertEquals(180f, live.meters, 12f)
+        assertEquals(333f, live.currentPace.toFloat(), 15f)
         tap("Pause")
+        pass(30_000)
+        assertEquals(live.meters, rule.activity.runs.live.value.meters, 8f)
         tap("Finish")
         tap("Save run")
         see("Run summary")
         snap("19-run-summary")
+        tap("Done")
+        rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Open run"))
+        snap("19b-history")
+    }
+
+    @Test
+    fun runWithoutLocation() {
+        tap("Run")
+        tap("Plan a run")
+        see("Choose a start")
+        snap("16i-no-location")
+        back()
+        rule.onAllNodes(hasText("Start run") and hasClickAction()).onFirst().performClick()
+        see("Allow location")
+        snap("17b-no-location")
     }
 
     @Test
@@ -454,7 +569,7 @@ class AppWalkTest {
         back()
         see("Next workout")
         snap("04-home")
-        for ((tab, look) in listOf("Train" to "Workouts", "Run" to "Run together", "Food" to "Breakfast", "Store" to "Everything")) {
+        for ((tab, look) in listOf("Train" to "Workouts", "Run" to "Your plans", "Food" to "Breakfast", "Store" to "Everything")) {
             tap(tab)
             see(look)
             snap("tab-${tab.lowercase()}")

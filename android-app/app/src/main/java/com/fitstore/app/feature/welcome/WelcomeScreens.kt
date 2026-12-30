@@ -47,7 +47,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fitstore.app.core.data.AuthStep
 import com.fitstore.app.core.data.SampleExercises
-import com.fitstore.app.core.data.SampleRoutes
 import com.fitstore.app.core.designsystem.ButtonKind
 import com.fitstore.app.core.designsystem.CardShape
 import com.fitstore.app.core.designsystem.Fit
@@ -78,10 +77,14 @@ import com.fitstore.app.core.domain.feetInches
 import com.fitstore.app.core.domain.inchesOf
 import com.fitstore.app.core.model.Diet
 import com.fitstore.app.core.model.Goal
+import com.fitstore.app.core.model.MapPoint
 import com.fitstore.app.core.model.ProductShape
 import com.fitstore.app.core.model.Profile
 import com.fitstore.app.feature.body.BothSides
 import kotlinx.coroutines.launch
+
+/** Only a picture for the welcome page. */
+private val PictureRoute = listOf(.22f to .78f, .15f to .55f, .24f to .32f, .46f to .20f, .70f to .27f, .84f to .48f, .74f to .70f, .52f to .80f, .30f to .82f).map { (x, y) -> MapPoint(x, y) }
 
 @Composable
 fun WelcomeFlow(step: AuthStep) {
@@ -155,7 +158,7 @@ private fun IntroPicture(page: Int) {
     when (page) {
         0 -> Box(Modifier.size(280.dp).restingGlass(shape), contentAlignment = Alignment.Center) { PoseFigure(SampleExercises.first { it.id == "squat" }, Modifier.size(260.dp), name = "a squat") }
         1 -> Box(Modifier.size(280.dp).restingGlass(shape)) {
-            MapCanvas(SampleRoutes[0].points, "A run route with two friends on it", done = 0.55f, markers = listOf(MapMarker(0.55f, Fit.accent, "ME", true), MapMarker(0.43f, Color(0xFFFFA36B), "AR"), MapMarker(0.66f, Color(0xFFA9D65C), "KS")))
+            MapCanvas(PictureRoute, "A run route with two friends on it", done = 0.55f, markers = listOf(MapMarker(0.55f, Fit.accent, "ME", true), MapMarker(0.43f, Color(0xFFFFA36B), "AR"), MapMarker(0.66f, Color(0xFFA9D65C), "KS")))
         }
         else -> Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
             Box(Modifier.size(130.dp, 170.dp).restingGlass(shape), contentAlignment = Alignment.Center) { ProductArt(ProductShape.Tub, Color(0xFFB08BFF), Modifier.size(110.dp)) }

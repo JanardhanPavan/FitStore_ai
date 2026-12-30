@@ -21,22 +21,30 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.fitstore.app.core.data.LocationAccess
 import com.fitstore.app.core.designsystem.ButtonKind
 import com.fitstore.app.core.designsystem.Fit
 import com.fitstore.app.core.designsystem.FitIcons
+import com.fitstore.app.core.designsystem.FitMap
 import com.fitstore.app.core.designsystem.GlassButton
 import com.fitstore.app.core.designsystem.GlassIconButton
 import com.fitstore.app.core.designsystem.GlassSheet
 import com.fitstore.app.core.designsystem.GlassStage
 import com.fitstore.app.core.designsystem.ListRow
-import com.fitstore.app.core.designsystem.MapCanvas
-import com.fitstore.app.core.designsystem.MapMarker
+import com.fitstore.app.core.designsystem.MapCredits
+import com.fitstore.app.core.designsystem.MapFocus
+import com.fitstore.app.core.designsystem.MapPin
 import com.fitstore.app.core.designsystem.Pillar
+import com.fitstore.app.core.designsystem.ProgressLine
+import com.fitstore.app.core.designsystem.SampleNote
 import com.fitstore.app.core.designsystem.Stat
 import com.fitstore.app.core.designsystem.StatRow
 import com.fitstore.app.core.designsystem.ToggleRow
 import com.fitstore.app.core.designsystem.floatingGlass
+import com.fitstore.app.core.domain.RunTracker
+import com.fitstore.app.core.domain.along
 import com.fitstore.app.core.domain.clock
+import com.fitstore.app.core.domain.distance
 import com.fitstore.app.core.domain.km
 import com.fitstore.app.core.domain.pace
 import com.fitstore.app.core.model.LiveRun
@@ -51,6 +59,16 @@ private fun gap(r: LiveRun, meters: Float): String {
     return if (abs(d) < 5) "Right beside you" else "${abs(d)} m ${if (d > 0) "ahead" else "behind"}"
 }
 
+private fun signal(r: LiveRun, access: LocationAccess): String = when {
+    access == LocationAccess.Off -> "Location is off, distance is not counted"
+    access == LocationAccess.NotAllowed -> "FitStore may not use your location"
+    r.here == null -> "Looking for GPS"
+    r.here.accuracyM > RunTracker.WORST_ACCURACY_M -> "Weak GPS, go out in the open"
+    else -> "GPS on, within ${r.here.accuracyM.roundToInt()} m"
+}
+
+private val TideMark = Color(0xFF5CC8F5)
+
 @Composable
 fun LiveRunScreen(go: Navigator, vm: LiveRunViewModel = hiltViewModel()) {
     val r by vm.run.collectAsStateWithLifecycle()
@@ -58,28 +76,33 @@ fun LiveRunScreen(go: Navigator, vm: LiveRunViewModel = hiltViewModel()) {
     var people by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { if (vm.run.value.phase == RunPhase.Idle) go.back() }
-    val route = r.route
+    val access by vm.access.collectAsStateWithLifecycle()
+    var follow by remember { mutableStateOf(true) }
     val c = Fit.colors
     GlassStage(
         Pillar.Run,
         behind = {
-            if (route != null) {
-                val total = route.km * 1000
-                val markers = r.friends.map { MapMarker((r.friendMeters[it.id] ?: 0f) / total, Color(it.colorHex), it.initials) } + MapMarker(r.progress, Fit.accent, "ME", big = true)
-                MapCanvas(route.points, "Live map of ${route.name}. You are ${km(r.meters.toInt())} kilometres in.", seed = route.seed, done = r.progress.coerceAtLeast(0.001f), markers = markers, focusTop = 0.08f, focusBottom = 0.62f)
+            val at = r.here?.at
+            val focus = remember(at, follow, r.path) { if (!follow) null else if (at != null) MapFocus(listOf(at), closest = 16.5) else if (r.path.isNotEmpty()) MapFocus(r.path) else null }
+            val pins = remember(r.path, r.friendMeters) {
+                listOfNotNull(r.path.firstOrNull()?.let { MapPin(it, "A", Color.White) }, r.path.lastOrNull()?.let { MapPin(it, "B", TideMark) }) +
+                    r.friends.mapNotNull { f -> along(r.path, (r.friendMeters[f.id] ?: 0f).toDouble())?.let { MapPin(it, f.initials, Color(f.colorHex)) } }
             }
+            FitMap("Live map. You are ${km(r.meters.toInt())} kilometres in.", focus, route = r.path, track = r.track, pins = pins, me = r.here, covered = 90.dp to 330.dp, onMoved = { follow = false })
         },
     ) {
         Row(Modifier.align(Alignment.TopCenter).systemBarsPadding().padding(14.dp).widthIn(max = 640.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             GlassIconButton(FitIcons.Back, "Back, the run keeps going", go::back)
             Column(Modifier.weight(1f).floatingGlass(RoundedCornerShape(24.dp)).padding(horizontal = 18.dp, vertical = 8.dp)) {
-                Text(route?.name.orEmpty(), style = Fit.type.titleMedium, color = c.text, maxLines = 1)
-                Text(if (r.sharing) "Sharing location with ${r.friends.size}" else "Practice run, simulated GPS", style = Fit.type.labelMedium, color = if (r.sharing) Fit.colors.tide else c.textMuted, maxLines = 1)
+                Text(r.title, style = Fit.type.titleMedium, color = c.text, maxLines = 1)
+                Text(signal(r, access), style = Fit.type.labelMedium, color = if (access != LocationAccess.Ready || (r.here?.accuracyM ?: 99f) > RunTracker.WORST_ACCURACY_M) c.warning else c.textMuted, maxLines = 1)
             }
             if (r.friends.isNotEmpty()) GlassIconButton(FitIcons.Users, "Friends on this run", { people = true }, badge = r.friends.size)
         }
+        Column(Modifier.align(Alignment.BottomCenter).systemBarsPadding().padding(14.dp).widthIn(max = 640.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (!follow) GlassIconButton(FitIcons.Locate, "Follow me on the map", { follow = true }, Modifier.align(Alignment.End))
         Column(
-            Modifier.align(Alignment.BottomCenter).systemBarsPadding().padding(14.dp).widthIn(max = 640.dp).fillMaxWidth().floatingGlass(RoundedCornerShape(36.dp)).padding(20.dp),
+            Modifier.fillMaxWidth().floatingGlass(RoundedCornerShape(36.dp)).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Row(verticalAlignment = Alignment.Bottom) {
@@ -90,6 +113,12 @@ fun LiveRunScreen(go: Navigator, vm: LiveRunViewModel = hiltViewModel()) {
                     }
                 }
                 Stat(clock(r.seconds), if (r.phase == RunPhase.Paused) "Paused" else "Time", large = true)
+            }
+            r.goalMeters?.let { goal ->
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ProgressLine(r.progress ?: 0f, height = 6.dp)
+                    Text(if (r.meters >= goal) "You reached your ${distance(goal)}" else "${distance((goal - r.meters).toInt())} to go of ${distance(goal)}", style = Fit.type.labelMedium, color = c.textMuted)
+                }
             }
             StatRow {
                 Stat(pace(r.currentPace), "Pace now", Modifier.weight(1f), unit = "/km")
@@ -107,6 +136,8 @@ fun LiveRunScreen(go: Navigator, vm: LiveRunViewModel = hiltViewModel()) {
                     GlassButton("Pause", vm::pause, Modifier.weight(1f), icon = FitIcons.Pause)
                 }
             }
+            MapCredits()
+        }
         }
         GlassSheet(ending, "Finish this run?", { ending = false }) {
             Text(if (r.meters < 20) "This run is too short to save." else "${km(r.meters.toInt())} km in ${clock(r.seconds)}.", style = Fit.type.bodyLarge, color = c.textMuted)
@@ -121,7 +152,8 @@ fun LiveRunScreen(go: Navigator, vm: LiveRunViewModel = hiltViewModel()) {
         }
         GlassSheet(people, "Running with you", { people = false }) {
             r.friends.forEach { f -> ListRow(f.name, detail = gap(r, r.friendMeters[f.id] ?: 0f), leading = { Avatar(f) }) }
-            ToggleRow("Share my live location", "Friends see your dot until this run ends", r.sharing, vm::share)
+            ToggleRow("Share my live location", "Friends will see your dot until the run ends", r.sharing, vm::share)
+            SampleNote("These friends are examples. Your location is not sent to anyone yet.")
         }
     }
 }

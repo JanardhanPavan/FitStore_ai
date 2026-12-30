@@ -1,0 +1,8 @@
+app/src/main/assets/map_night.json is a recoloured copy of the "Liberty" map style from OpenFreeMap
+(https://github.com/hyperknot/openfreemap), which is a fork of OSM Liberty (https://github.com/maputnik/osm-liberty)
+and OSM Bright (https://github.com/openmaptiles/osm-bright-gl-style), derived from Mapbox Open Styles.
+
+Code: BSD 3-Clause License. Design: Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Changes made for FitStore: night colours, natural earth shading removed.
+
+Map data (c) OpenStreetMap contributors, ODbL (https://www.openstreetmap.org/copyright). Tiles (c) OpenMapTiles.

@@ -255,17 +255,40 @@ data class FoodDay(val date: LocalDate, val entries: List<FoodEntry> = emptyList
 @Immutable
 data class MapPoint(val x: Float, val y: Float)
 
+/** A spot on the real map, in degrees. */
 @Immutable
-data class RunRoute(val id: String, val name: String, val area: String, val km: Float, val climbM: Int, val points: List<MapPoint>, val seed: Int)
+data class GeoPoint(val lat: Double, val lon: Double)
+
+/** A spot with a name, such as a search result. */
+@Immutable
+data class Place(val name: String, val detail: String, val at: GeoPoint)
+
+/** One reading of where the phone is. [accuracyM] is how far off it can be. */
+@Immutable
+data class Fix(val at: GeoPoint, val accuracyM: Float, val timeMs: Long)
+
+/** A walking route. [direct] is a straight line, used when no route could be fetched. */
+@Immutable
+data class WalkRoute(val path: List<GeoPoint>, val meters: Int, val direct: Boolean = false)
 
 @Immutable
 data class Friend(val id: String, val name: String, val initials: String, val colorHex: Long, val paceSecPerKm: Int, val online: Boolean)
 
+/** A run someone planned. [end] is null when only a distance was set, and [startsAt] is null for any time. */
 @Immutable
-data class SharedRun(val id: String, val title: String, val host: Friend?, val route: RunRoute, val startsAt: LocalDateTime, val runners: List<Friend>, val joined: Boolean)
+data class RunPlan(
+    val id: Long,
+    val title: String,
+    val start: Place,
+    val end: Place?,
+    val path: List<GeoPoint>,
+    val goalMeters: Int,
+    val startsAt: LocalDateTime?,
+    val invited: List<Friend> = emptyList(),
+)
 
 @Immutable
-data class RunRecord(val id: Long, val route: RunRoute, val date: LocalDateTime, val meters: Int, val seconds: Int, val avgHeartRate: Int?, val splits: List<Int>, val calories: Int, val withFriends: List<Friend> = emptyList()) {
+data class RunRecord(val id: Long, val title: String, val date: LocalDateTime, val meters: Int, val seconds: Int, val avgHeartRate: Int?, val splits: List<Int>, val calories: Int, val track: List<GeoPoint> = emptyList(), val withFriends: List<Friend> = emptyList()) {
     val paceSecPerKm: Int get() = if (meters < 10) 0 else (seconds * 1000L / meters).toInt()
 }
 
@@ -274,7 +297,13 @@ enum class RunPhase { Idle, Running, Paused }
 @Immutable
 data class LiveRun(
     val phase: RunPhase = RunPhase.Idle,
-    val route: RunRoute? = null,
+    val title: String = "",
+    /** The planned route, or empty for a run without a plan. */
+    val path: List<GeoPoint> = emptyList(),
+    val goalMeters: Int? = null,
+    /** Where the person has really been. */
+    val track: List<GeoPoint> = emptyList(),
+    val here: Fix? = null,
     val meters: Float = 0f,
     val seconds: Int = 0,
     val currentPace: Int = 0,
@@ -289,7 +318,7 @@ data class LiveRun(
 ) {
     val avgHeartRate: Int? get() = if (beatCount == 0) null else beatSum / beatCount
     val avgPace: Int get() = if (meters < 10f) 0 else (seconds * 1000 / meters).toInt()
-    val progress: Float get() = route?.let { (meters / (it.km * 1000)).coerceIn(0f, 1f) } ?: 0f
+    val progress: Float? get() = goalMeters?.let { if (it <= 0) null else (meters / it).coerceIn(0f, 1f) }
 }
 
 // Watch and health --------------------------------------------------------------------------------

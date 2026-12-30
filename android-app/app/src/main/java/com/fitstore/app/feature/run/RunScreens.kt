@@ -1,6 +1,7 @@
 package com.fitstore.app.feature.run
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,49 +25,49 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.fitstore.app.core.designsystem.bleed
-import com.fitstore.app.core.designsystem.ChipRow
+import com.fitstore.app.core.data.LocationAccess
 import com.fitstore.app.core.designsystem.ButtonKind
 import com.fitstore.app.core.designsystem.Chevron
 import com.fitstore.app.core.designsystem.Fit
 import com.fitstore.app.core.designsystem.FitIcons
+import com.fitstore.app.core.designsystem.FitMap
 import com.fitstore.app.core.designsystem.FitScreen
 import com.fitstore.app.core.designsystem.GlassButton
 import com.fitstore.app.core.designsystem.GlassCard
-import com.fitstore.app.core.designsystem.GlassChip
-import com.fitstore.app.core.designsystem.GlassField
 import com.fitstore.app.core.designsystem.GlassIconButton
 import com.fitstore.app.core.designsystem.GlassSheet
 import com.fitstore.app.core.designsystem.IconBadge
 import com.fitstore.app.core.designsystem.ListRow
-import com.fitstore.app.core.designsystem.MapCanvas
+import com.fitstore.app.core.designsystem.MapCredits
+import com.fitstore.app.core.designsystem.MapFocus
+import com.fitstore.app.core.designsystem.MapPin
 import com.fitstore.app.core.designsystem.MessageState
 import com.fitstore.app.core.designsystem.Pillar
 import com.fitstore.app.core.designsystem.ProgressLine
+import com.fitstore.app.core.designsystem.RouteShape
 import com.fitstore.app.core.designsystem.SampleNote
 import com.fitstore.app.core.designsystem.SectionHeader
-import com.fitstore.app.core.designsystem.Space
 import com.fitstore.app.core.designsystem.Stat
 import com.fitstore.app.core.designsystem.StatRow
-import com.fitstore.app.core.designsystem.Stepper
 import com.fitstore.app.core.designsystem.Tag
 import com.fitstore.app.core.designsystem.ToggleRow
 import com.fitstore.app.core.designsystem.restingGlass
 import com.fitstore.app.core.domain.clock
 import com.fitstore.app.core.domain.dayOf
+import com.fitstore.app.core.domain.distance
 import com.fitstore.app.core.domain.km
 import com.fitstore.app.core.domain.pace
 import com.fitstore.app.core.domain.timeOf
 import com.fitstore.app.core.model.Friend
 import com.fitstore.app.core.model.RunPhase
-import com.fitstore.app.core.model.SharedRun
+import com.fitstore.app.core.model.RunPlan
 import com.fitstore.app.navigation.Navigator
 import com.fitstore.app.navigation.Routes
-import java.time.LocalDate
 
 @Composable
 fun Avatar(friend: Friend, size: Dp = 40.dp) {
@@ -80,40 +80,39 @@ fun Avatar(friend: Friend, size: Dp = 40.dp) {
 fun RunScreen(go: Navigator, vm: RunViewModel = hiltViewModel()) {
     val live by vm.live.collectAsStateWithLifecycle()
     val setup by vm.setup.collectAsStateWithLifecycle()
-    val shared by vm.shared.collectAsStateWithLifecycle()
+    val plans by vm.plans.collectAsStateWithLifecycle()
+    val removed by vm.removed.collectAsStateWithLifecycle()
     val history by vm.history.collectAsStateWithLifecycle()
-    val draft by vm.draft.collectAsStateWithLifecycle()
+    val here by vm.here.collectAsStateWithLifecycle()
+    val access by vm.access.collectAsStateWithLifecycle()
     var starting by remember { mutableStateOf(false) }
-    var planning by remember { mutableStateOf(false) }
+    val askLocation = rememberLocationAsk(vm::located)
+    val begin = rememberRunStart(vm::located) { vm.start(); go.to(Routes.LIVE_RUN) }
+    fun prepare(plan: RunPlan?) {
+        if (live.phase == RunPhase.Idle) { vm.prepare(plan); starting = true } else go.to(Routes.LIVE_RUN)
+    }
     FitScreen(
         Pillar.Run,
         "Run",
         tab = true,
-        actions = { GlassIconButton(FitIcons.UserPlus, "Plan a shared run", { planning = true }) },
+        actions = { GlassIconButton(FitIcons.Plus, "Plan a run", { go.to(Routes.PLAN_RUN) }) },
         overlay = {
-            GlassSheet(starting, "Who's running?", { starting = false }) {
-                Text("${setup.route.name}, ${setup.route.km} km. Go alone or pick friends who are online.", style = Fit.type.bodyMedium, color = Fit.colors.textMuted)
-                vm.friends.filter { it.online }.forEach { f ->
-                    ToggleRow(f.name, "Usual pace ${pace(f.paceSecPerKm)} /km", f.id in setup.with, { vm.toggle(f) }, leading = { Avatar(f) })
+            GlassSheet(starting, setup.plan?.title ?: "Open run", { starting = false }) {
+                Text(
+                    setup.plan?.let { "${distance(it.goalMeters)} from ${it.start.name}." } ?: "Run wherever you like. Your way and distance are recorded with GPS.",
+                    style = Fit.type.bodyMedium, color = Fit.colors.textMuted,
+                )
+                if (setup.plan?.path?.isNotEmpty() == true) {
+                    vm.friends.filter { it.online }.forEach { f ->
+                        ToggleRow(f.name, "Usual pace ${pace(f.paceSecPerKm)} /km", f.id in setup.with, { vm.toggle(f) }, leading = { Avatar(f) })
+                    }
+                    if (setup.with.isNotEmpty()) {
+                        ToggleRow("Share my live location", "Only with the friends above, only until this run ends. You can stop any time.", setup.share, vm::share, leading = { IconBadge(FitIcons.MapPin, Fit.accent, size = 40.dp) })
+                    }
+                    SampleNote("These friends are examples. Your location is not sent to anyone yet.")
                 }
-                if (setup.with.isNotEmpty()) {
-                    ToggleRow("Share my live location", "Only with the friends above, only until this run ends. You can stop any time.", setup.share, vm::share, leading = { IconBadge(FitIcons.MapPin, Fit.accent, size = 40.dp) })
-                }
-                GlassButton("Start run", { starting = false; vm.start(); go.to(Routes.LIVE_RUN) }, Modifier.fillMaxWidth(), icon = FitIcons.Play)
-            }
-            GlassSheet(planning, "Plan a shared run", { planning = false }) {
-                GlassField(draft.title, { t -> vm.draft { it.copy(title = t) } }, "Name", hint = draft.route.name)
-                Text("Route", style = Fit.type.titleSmall, color = Fit.colors.textMuted)
-                ChipRow {
-                    vm.routes.forEach { r -> GlassChip("${r.name}, ${r.km} km", r == draft.route, { vm.draft { it.copy(route = r) } }) }
-                }
-                ListRow("Date", detail = dayOf(LocalDate.now().plusDays(draft.daysAhead.toLong())), trailing = { Stepper("+${draft.daysAhead}", "date", { d -> vm.draft { it.copy(daysAhead = it.daysAhead + d) } }, canDecrease = draft.daysAhead > 1, canIncrease = draft.daysAhead < 14) })
-                ListRow("Start time", detail = if (draft.hour < 12) "Morning" else "Evening", trailing = { Stepper("${draft.hour}:00", "start hour", { d -> vm.draft { it.copy(hour = it.hour + d) } }, canDecrease = draft.hour > 4, canIncrease = draft.hour < 21, valueWidth = 62.dp) })
-                Text("Invite", style = Fit.type.titleSmall, color = Fit.colors.textMuted)
-                vm.friends.forEach { f ->
-                    ToggleRow(f.name, null, f.id in draft.invited, { vm.draft { d -> d.copy(invited = if (f.id in d.invited) d.invited - f.id else d.invited + f.id) } }, leading = { Avatar(f, 36.dp) })
-                }
-                GlassButton("Plan this run", { vm.savePlan(); planning = false }, Modifier.fillMaxWidth())
+                if (access != LocationAccess.Ready) LocationHelp(access, vm::located)
+                GlassButton("Start run", { begin { starting = false } }, Modifier.fillMaxWidth(), icon = FitIcons.Play)
             }
         },
     ) {
@@ -126,33 +125,40 @@ fun RunScreen(go: Navigator, vm: RunViewModel = hiltViewModel()) {
         }
         item(key = "map") {
             GlassCard(padding = PaddingValues(8.dp)) {
-                Box(Modifier.fillMaxWidth().height(250.dp).clip(RoundedCornerShape(20.dp))) {
-                    MapCanvas(setup.route.points, "Map of ${setup.route.name}", seed = setup.route.seed)
-                }
-                Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(setup.route.name, style = Fit.type.headlineMedium, color = Fit.colors.text)
-                        Text("${setup.route.area}, ${setup.route.climbM} m climb", style = Fit.type.bodyMedium, color = Fit.colors.textMuted)
+                Box(Modifier.fillMaxWidth().height(290.dp).clip(RoundedCornerShape(20.dp))) {
+                    val at = here?.at
+                    // Follows in steps, so the map does not twitch with every reading.
+                    val focus = remember(at?.let { (it.lat * 2_000).toInt() to (it.lon * 2_000).toInt() }) { at?.let { MapFocus(listOf(it), closest = 15.0) } }
+                    FitMap(if (here == null) "Map" else "Map of where you are now", focus, me = here, gestures = false)
+                    Box(Modifier.matchParentSize().clickable(onClickLabel = "Plan a run") { go.to(Routes.PLAN_RUN) })
+                    if (access != LocationAccess.Ready) {
+                        GlassButton(if (access == LocationAccess.Off) "Turn on location" else "Show where I am", askLocation, Modifier.align(Alignment.Center), icon = FitIcons.Locate)
                     }
-                    Stat("${setup.route.km}", "Distance", unit = "km")
                 }
-                GlassButton("Start run", { if (live.phase == RunPhase.Idle) starting = true else go.to(Routes.LIVE_RUN) }, Modifier.fillMaxWidth(), icon = FitIcons.Play)
+                Row(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GlassButton("Plan a run", { go.to(Routes.PLAN_RUN) }, Modifier.weight(1f), ButtonKind.Glass, FitIcons.MapPin)
+                    GlassButton("Start run", { prepare(null) }, Modifier.weight(1f), icon = FitIcons.Play)
+                }
+                MapCredits(Modifier.padding(horizontal = 10.dp))
             }
         }
-        item(key = "routes") {
-            LazyRow(Modifier.bleed(Space.gutter), contentPadding = PaddingValues(horizontal = Space.gutter), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                items(vm.routes, key = { it.id }) { r -> GlassChip("${r.name}, ${r.km} km", r == setup.route, { vm.route(r) }) }
+        item(key = "plans-title") { SectionHeader("Your plans", action = if (plans.isEmpty()) null else "Plan one", onAction = { go.to(Routes.PLAN_RUN) }) }
+        removed?.let { gone ->
+            item(key = "undo") { GlassCard(padding = PaddingValues(horizontal = 18.dp, vertical = 8.dp)) { ListRow("${gone.title} deleted", trailing = { GlassButton("Undo", vm::undo, kind = ButtonKind.Glass) }) } }
+        }
+        if (plans.isEmpty() && removed == null) {
+            item(key = "no-plans") {
+                GlassCard { ListRow("No plans yet", detail = "Pick a start and a destination on the map, then set the time and distance.", onClick = { go.to(Routes.PLAN_RUN) }, leading = { IconBadge(FitIcons.MapPin, Fit.accent) }, trailing = { Chevron() }) }
             }
         }
-        item(key = "shared-title") { SectionHeader("Run together", action = "Plan one", onAction = { planning = true }) }
-        items(shared, key = { it.id }) { run -> SharedRunCard(run) { vm.join(run) } }
+        items(plans, key = { "p${it.id}" }) { plan -> PlanCard(plan, { prepare(plan) }, { vm.delete(plan) }) }
         item(key = "history-title") { SectionHeader("Recent runs") }
         if (history.isEmpty()) item(key = "none") { MessageState(FitIcons.Route, "No runs yet", "Your first one shows up here with its map and splits.") }
         items(history, key = { "h${it.id}" }) { r ->
             GlassCard(onClick = { go.to(Routes.runSummary(r.id)) }, padding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)) {
                 ListRow(
-                    r.route.name, detail = "${dayOf(r.date.toLocalDate())}, ${pace(r.paceSecPerKm)} /km",
-                    leading = { Box(Modifier.size(58.dp).restingGlass(RoundedCornerShape(16.dp))) { MapCanvas(r.route.points, "", seed = r.route.seed, showEnds = false) } },
+                    r.title, detail = "${dayOf(r.date.toLocalDate())}, ${pace(r.paceSecPerKm)} /km",
+                    leading = { Box(Modifier.size(58.dp).restingGlass(RoundedCornerShape(16.dp))) { RouteShape(r.track) } },
                     trailing = { Text("${km(r.meters)} km", style = Fit.type.titleLarge, color = Fit.colors.text); Chevron() },
                 )
             }
@@ -161,21 +167,23 @@ fun RunScreen(go: Navigator, vm: RunViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun SharedRunCard(run: SharedRun, onJoin: () -> Unit) {
+private fun PlanCard(plan: RunPlan, onStart: () -> Unit, onDelete: () -> Unit) {
     GlassCard {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(run.title, style = Fit.type.titleLarge, color = Fit.colors.text)
-                Text("${dayOf(run.startsAt.toLocalDate())}, ${timeOf(run.startsAt)}", style = Fit.type.bodyMedium, color = Fit.accent)
-                Text("${run.route.name}, ${run.route.km} km", style = Fit.type.bodySmall, color = Fit.colors.textMuted)
+        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(64.dp).restingGlass(RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+                if (plan.path.isEmpty()) IconBadge(FitIcons.Run, Fit.accent, size = 40.dp) else RouteShape(plan.path)
             }
-            GlassButton(if (run.joined) "Leave" else "Join", onJoin, kind = if (run.joined) ButtonKind.Glass else ButtonKind.Primary)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(plan.title, style = Fit.type.titleLarge, color = Fit.colors.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(plan.startsAt?.let { "${dayOf(it.toLocalDate())}, ${timeOf(it)}" } ?: "Any time", style = Fit.type.bodyMedium, color = Fit.accent)
+                Text("${distance(plan.goalMeters)} from ${plan.start.name}", style = Fit.type.bodySmall, color = Fit.colors.textMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            GlassIconButton(FitIcons.Close, "Delete ${plan.title}", onDelete, size = 44.dp, floating = false)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            run.runners.forEach { Avatar(it, 32.dp) }
-            Box(Modifier.width(4.dp))
-            val names = run.runners.map { it.name.substringBefore(" ") } + if (run.joined) listOf("you") else emptyList()
-            Text(names.joinToString(", ").ifEmpty { "Nobody yet" }, style = Fit.type.bodySmall, color = Fit.colors.textMuted)
+            plan.invited.forEach { Avatar(it, 32.dp) }
+            Box(Modifier.weight(1f))
+            GlassButton("Start run", onStart, icon = FitIcons.Play)
         }
     }
 }
@@ -189,11 +197,14 @@ fun RunSummaryScreen(go: Navigator, vm: RunSummaryViewModel = hiltViewModel()) {
             return@FitScreen
         }
         item {
-            Box(Modifier.fillMaxWidth().height(230.dp).restingGlass()) { MapCanvas(r.route.points, "Map of the run on ${r.route.name}", seed = r.route.seed, done = (r.meters / (r.route.km * 1000)).coerceIn(0.01f, 1f)) }
+            Box(Modifier.fillMaxWidth().height(280.dp).restingGlass()) { 
+                val focus = remember(r) { MapFocus(r.track) }
+                FitMap("Map of where you ran", focus, track = r.track, pins = listOfNotNull(r.track.firstOrNull()?.let { MapPin(it, "A", Color.White) }, r.track.lastOrNull()?.let { MapPin(it, "B", Fit.accent) }), covered = 24.dp to 0.dp)
+             }
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(r.route.name, style = Fit.type.headlineLarge, color = Fit.colors.text)
+                Text(r.title, style = Fit.type.headlineLarge, color = Fit.colors.text)
                 Text("${dayOf(r.date.toLocalDate())}, ${timeOf(r.date)}", style = Fit.type.bodyMedium, color = Fit.colors.textMuted)
             }
         }
@@ -229,6 +240,6 @@ fun RunSummaryScreen(go: Navigator, vm: RunSummaryViewModel = hiltViewModel()) {
                 }
             }
         }
-        item { SampleNote("Map is a drawing. Real maps and GPS come with the live version.") }
+        item { MapCredits() }
     }
 }

@@ -22,7 +22,7 @@ Workouts, running, food tracking and a fitness store in one Android app, so you 
 ## Features
 
 - **Train:** workouts with set tracking and rest timers, plus a camera form coach that counts reps and checks form
-- **Run:** live run screen, run history and shared runs with friends
+- **Run:** real map with your live location, plans with a start, destination, time and distance, and GPS-measured runs
 - **Food:** food and water log with daily calorie and protein targets
 - **Store:** product browsing, cart, checkout and order tracking
 - **Weekly report:** the week in charts, with product suggestions based on your own numbers
@@ -40,7 +40,7 @@ The app's screens are built. The app and the backend are not connected yet.
 | Form coach | Built. Reads the camera on the phone and has a demo mode. Still needs testing on real phones |
 | Workout, food, cart and report logic | Works, but resets when the app is closed |
 | Products, orders and payments in the app | Sample data. No money is taken |
-| Runs, friends and maps | Simulated. No GPS yet |
+| Runs and maps | Built: OpenStreetMap map, place search, walking routes and GPS runs. Friends on runs are still examples |
 | Watch, band and chest strap data | Built: live heart rate over Bluetooth, daily data through Health Connect. Still needs testing with real watches |
 | Meal photo scan | Simulated |
 | Backend | Started: product list and user registration |
@@ -93,13 +93,13 @@ The database password in this repo is for local development only.
 
 ## Privacy
 
-The form coach reads camera pictures on the phone. They are never saved or uploaded. Heart rate, steps, sleep and workouts from your watch are shown on the phone and never uploaded. To look for updates, the app asks GitHub for this repo's public release list.
+The form coach reads camera pictures on the phone. They are never saved or uploaded. Heart rate, steps, sleep and workouts from your watch are shown on the phone and never uploaded. To look for updates, the app asks GitHub for this repo's public release list. The map, place search and walking routes use free OpenStreetMap services (OpenFreeMap, Photon, OSRM). Your GPS track stays on the phone.
 
 ## Next
 
 1. Connect the app to the backend: accounts, products and orders
-2. Real GPS runs and maps
-3. Meal photo recognition
+2. Meal photo recognition
+3. Friends and shared runs through the backend
 
 ## Versions
 

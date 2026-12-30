@@ -16,12 +16,14 @@ import kotlinx.coroutines.SupervisorJob
 @Retention(AnnotationRetention.BINARY)
 annotation class AppScope
 
-/** The person's own devices. Tests replace these two. */
+/** The person's own devices, and the map services. Tests replace these. */
 @Module
 @InstallIn(SingletonComponent::class)
 interface DeviceModule {
     @Binds fun wearables(impl: BluetoothWearableRepository): WearableRepository
     @Binds fun health(impl: HealthConnectRepository): HealthRepository
+    @Binds fun location(impl: PhoneLocationRepository): LocationRepository
+    @Binds fun places(impl: OpenPlacesRepository): PlacesRepository
 }
 
 @Module
@@ -35,7 +37,7 @@ interface DataModule {
     @Binds fun orders(impl: SampleOrderRepository): OrderRepository
     @Binds fun workouts(impl: SampleWorkoutRepository): WorkoutRepository
     @Binds fun food(impl: SampleFoodRepository): FoodRepository
-    @Binds fun runs(impl: SampleRunRepository): RunRepository
+    @Binds fun runs(impl: LocalRunRepository): RunRepository
 
     companion object {
         @Provides

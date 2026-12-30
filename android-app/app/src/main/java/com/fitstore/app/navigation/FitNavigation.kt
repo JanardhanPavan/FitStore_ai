@@ -50,6 +50,7 @@ import com.fitstore.app.feature.profile.ProfileScreen
 import com.fitstore.app.feature.profile.SettingsScreen
 import com.fitstore.app.feature.report.ReportScreen
 import com.fitstore.app.feature.run.LiveRunScreen
+import com.fitstore.app.feature.run.PlanRunScreen
 import com.fitstore.app.feature.run.RunScreen
 import com.fitstore.app.feature.run.RunSummaryScreen
 import com.fitstore.app.feature.store.CartScreen
@@ -74,6 +75,7 @@ object Routes {
     const val LIBRARY = "library"
     const val SESSION = "session"
     const val LIVE_RUN = "live-run"
+    const val PLAN_RUN = "plan-run"
     const val FOOD_ADD = "food-add"
     const val FOOD_SCAN = "food-scan"
     const val CART = "cart"
@@ -196,6 +198,7 @@ private fun NavGraphBuilder.graph(go: Navigator) {
 
     composable(Routes.RUN) { RunScreen(go) }
     composable(Routes.LIVE_RUN) { LiveRunScreen(go) }
+    composable(Routes.PLAN_RUN) { PlanRunScreen(go) }
     composable("run-summary/{id}") { RunSummaryScreen(go) }
 
     composable(Routes.FOOD) { FoodScreen(go) }

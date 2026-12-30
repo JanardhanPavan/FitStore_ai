@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
@@ -89,6 +90,8 @@ fun RulerPicker(
         modifier
             .fillMaxWidth()
             .height(58.dp)
+            // A stop of its own for screen readers. Inside a sheet it would otherwise melt into the sheet.
+            .semantics(mergeDescendants = true) {}
             .clearAndSetSemantics {
                 contentDescription = what
                 stateDescription = spoken(value)
