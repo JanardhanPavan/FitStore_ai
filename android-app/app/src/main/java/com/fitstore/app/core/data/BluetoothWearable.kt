@@ -11,14 +11,12 @@ import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.le.ScanCallback
-import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.Build
-import android.os.ParcelUuid
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
@@ -47,7 +45,7 @@ private val BatteryService = short("180f")
 private val BatteryLevel = short("2a19")
 private val SendUpdates = short("2902")
 
-private const val SEARCH_MS = 12_000L
+private const val SEARCH_MS = 15_000L
 private const val CONNECT_MS = 20_000L
 /** How long to wait for a device that went out of reach. */
 private const val RETURN_MS = 180_000L
@@ -143,12 +141,10 @@ class BluetoothWearableRepository @Inject constructor(
                 }
             }
             search = callback
+            known().takeIf { it.isNotEmpty() }?.let { state.value = WearableState.Scanning(it) }
             val scanner = checkNotNull(adapter?.bluetoothLeScanner)
-            scanner.startScan(
-                listOf(ScanFilter.Builder().setServiceUuid(ParcelUuid(HeartRateService)).build()),
-                ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(),
-                callback,
-            )
+            // No filter: most bands only say what they are once connected, so every named device nearby is listed.
+            scanner.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), callback)
         }
         if (search == null) return
         timer = scope.launch {
@@ -159,12 +155,33 @@ class BluetoothWearableRepository @Inject constructor(
         }
     }
 
+    /**
+     * Watches and bands already paired with the phone, or connected to it through their own app. Those often stop
+     * announcing themselves, so a search would not hear them.
+     */
+    private fun known(): List<Wearable> {
+        val manager = context.getSystemService(BluetoothManager::class.java) ?: return emptyList()
+        val connected = runCatching { manager.getConnectedDevices(BluetoothProfile.GATT) }.getOrNull().orEmpty()
+        val bonded = runCatching { adapter?.bondedDevices }.getOrNull().orEmpty()
+            .filter { runCatching { it.type }.getOrNull() in setOf(BluetoothDevice.DEVICE_TYPE_LE, BluetoothDevice.DEVICE_TYPE_DUAL) }
+        return (connected + bonded).distinctBy { it.address }.mapNotNull { d ->
+            val name = runCatching { d.name }.getOrNull()?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+            Wearable(d.address, name, HeartRate.kindOf(name), live = false, paired = true)
+        }.filter { it.kind != DeviceKind.Other }
+    }
+
     private fun found(result: ScanResult) {
         val now = state.value as? WearableState.Scanning ?: return
-        val name = result.scanRecord?.deviceName ?: runCatching { result.device.name }.getOrNull()
+        val live = result.scanRecord?.serviceUuids?.any { it.uuid == HeartRateService } == true
+        val name = result.scanRecord?.deviceName?.takeIf(String::isNotBlank) ?: runCatching { result.device.name }.getOrNull()?.takeIf(String::isNotBlank)
+        // Nameless devices are mostly phones, TVs and tags. Keep them only when they share heart rate.
+        if (name == null && !live) return
         val old = now.devices.find { it.id == result.device.address }
-        if (old != null && (name == null || name == old.name)) return
-        val device = Wearable(result.device.address, name ?: "Heart rate device", HeartRate.kindOf(name.orEmpty()))
+        if (old != null && (name == null || name == old.name) && (!live || old.live) && old.signal != null) return
+        val device = Wearable(
+            result.device.address, name ?: old?.name ?: "Heart rate device", HeartRate.kindOf(name ?: old?.name.orEmpty()),
+            live = live || old?.live == true, paired = old?.paired == true, signal = result.rssi,
+        )
         state.value = WearableState.Scanning(if (old == null) now.devices + device else now.devices.map { if (it.id == device.id) device else it })
     }
 

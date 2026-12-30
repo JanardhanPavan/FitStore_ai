@@ -159,7 +159,7 @@ fun HealthScreen(go: Navigator, vm: HealthViewModel = hiltViewModel()) {
             }
         },
     ) {
-        item(key = "live-title") { SectionHeader("Live heart rate") }
+        item(key = "live-title") { SectionHeader("Your watch or band") }
         when (val s = state) {
             is WearableState.Connected -> {
                 item(key = "live") {
@@ -185,7 +185,7 @@ fun HealthScreen(go: Navigator, vm: HealthViewModel = hiltViewModel()) {
                 }
             }
             is WearableState.Scanning -> {
-                item(key = "scan") { GlassCard { ListRow("Looking for devices", detail = "Wear it, keep it close and turn on heart rate broadcast", leading = { IconBadge(FitIcons.Bluetooth, Fit.accent) }, trailing = { LoadingDots(size = 36.dp) }) } }
+                item(key = "scan") { GlassCard { ListRow("Looking for devices near you", detail = "Keep your watch or band awake and close to the phone", leading = { IconBadge(FitIcons.Bluetooth, Fit.accent) }, trailing = { LoadingDots(size = 36.dp) }) } }
                 devices(s.devices, vm.watch::connect)
             }
             is WearableState.Found -> {
@@ -295,9 +295,27 @@ fun HealthScreen(go: Navigator, vm: HealthViewModel = hiltViewModel()) {
     }
 }
 
-private fun LazyListScope.devices(found: List<Wearable>, connect: (Wearable) -> Unit) = items(found.size, key = { found[it].id }) { i ->
-    val d = found[i]
-    GlassCard { ListRow(d.name, detail = d.kind.label, leading = { IconBadge(iconFor(d.kind), Fit.accent) }, trailing = { GlassButton("Connect", { connect(d) }) }) }
+/** Watches and bands first, then the ones that share heart rate, then the closest. */
+private fun ordered(found: List<Wearable>) = found.sortedWith(
+    compareByDescending<Wearable> { it.kind != DeviceKind.Other || it.live }.thenByDescending { it.live }.thenByDescending { it.paired }.thenByDescending { it.signal ?: -200 },
+)
+
+private fun detailOf(d: Wearable): String = listOfNotNull(
+    d.kind.label.takeIf { d.kind != DeviceKind.Other || d.live },
+    when {
+        d.live -> "Shares heart rate"
+        d.paired -> "Paired with this phone"
+        else -> null
+    },
+    d.signal?.let { if (it > -65) "Close by" else if (it > -85) "Nearby" else "Far away" },
+).joinToString(", ").ifEmpty { "Bluetooth device" }
+
+private fun LazyListScope.devices(found: List<Wearable>, connect: (Wearable) -> Unit) {
+    val list = ordered(found)
+    items(list.size, key = { list[it].id }) { i ->
+        val d = list[i]
+        GlassCard { ListRow(d.name, detail = detailOf(d), leading = { IconBadge(iconFor(d.kind), if (d.kind != DeviceKind.Other || d.live) Fit.accent else Fit.colors.textMuted) }, trailing = { GlassButton("Connect", { connect(d) }) }) }
+    }
 }
 
 private fun explain(problem: WearableProblem): String = when (problem) {
@@ -307,5 +325,5 @@ private fun explain(problem: WearableProblem): String = when (problem) {
     WearableProblem.LocationOff -> "On this Android version, location must be on to find Bluetooth devices."
     WearableProblem.CouldNotSearch -> "Android could not start the search. Wait half a minute and try again."
     WearableProblem.CouldNotConnect -> "Could not connect. Keep the device close, and close other apps that are using its heart rate."
-    WearableProblem.NoHeartRate -> "This device does not share its heart rate with other apps."
+    WearableProblem.NoHeartRate -> "This device connected, but it does not share live heart rate with other apps. Turn on heart rate broadcast on it if it has one, or let its own app share your data through Health Connect below."
 }

@@ -325,9 +325,21 @@ data class LiveRun(
 
 enum class DeviceKind(val label: String) { Watch("Watch"), Band("Fitness band"), Strap("Chest strap"), Other("Heart rate device") }
 
-/** A device found over Bluetooth. [battery] is known once it is connected, if the device tells it. */
+/**
+ * A device found over Bluetooth. [battery] is known once it is connected, if the device tells it. [live] is true when it
+ * says it shares heart rate, [paired] when it is already paired with or connected to this phone, and [signal] is its
+ * strength in dBm when it was heard nearby.
+ */
 @Immutable
-data class Wearable(val id: String, val name: String, val kind: DeviceKind, val battery: Int? = null)
+data class Wearable(
+    val id: String,
+    val name: String,
+    val kind: DeviceKind,
+    val battery: Int? = null,
+    val live: Boolean = true,
+    val paired: Boolean = false,
+    val signal: Int? = null,
+)
 
 enum class WearableProblem { NoBluetooth, BluetoothOff, NotAllowed, LocationOff, CouldNotSearch, CouldNotConnect, NoHeartRate }
 

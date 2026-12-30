@@ -15,8 +15,8 @@ android {
         applicationId = "com.fitstore.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 13
-        versionName = "0.1.5"
+        versionCode = 14
+        versionName = "0.1.6"
         // `gradlew assembleDebug -PphoneApk` leaves out emulator code, for a smaller file to send to a phone.
         if (providers.gradleProperty("phoneApk").isPresent) ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
@@ -72,6 +72,7 @@ dependencies {
     implementation(libs.litert)
     implementation(libs.health.connect)
     implementation(libs.maplibre)
+    implementation(libs.play.location)
 
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.junit)

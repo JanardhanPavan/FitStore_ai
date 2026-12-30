@@ -22,10 +22,25 @@ object HeartRate {
         val n = name.lowercase()
         fun has(vararg words: String) = words.any { it in n }
         return when {
+            has("bud", "airdopes", "pods", "headphone", "headset", "speaker", "soundbar", " tv", "nirvana", "rockerz") -> DeviceKind.Other
             has("strap", "hrm", "polar h", "tickr", "chest", "heart rate") -> DeviceKind.Strap
-            has("watch", "forerunner", "fenix", "venu", "vivoactive", "instinct", "epix", "amazfit", "gts", "gtr", "bip", "t-rex", "suunto", "coros", "pace") -> DeviceKind.Watch
-            has("band", "vivosmart", "whoop", "charge", "inspire") -> DeviceKind.Band
+            has("watch", "gear s", "versa", "sense", "colorfit", "forerunner", "fenix", "venu", "vivoactive", "instinct", "epix", "amazfit", "gts", "gtr", "bip", "t-rex", "suunto", "coros", "pace") -> DeviceKind.Watch
+            has("band", "mi smart", "vivosmart", "whoop", "charge", "inspire") -> DeviceKind.Band
+            // Brands that make little else, so their names are mostly watches.
+            has("fitbit", "noise", "boat", "wave", "fire-boltt", "fireboltt", "firebolt", "ninja", "fastrack", "titan", "crossbeats", "dizo", "colmi", "huawei", "honor", "oneplus", "realme") -> DeviceKind.Watch
             else -> DeviceKind.Other
         }
+    }
+}
+
+object HeartRateMath {
+    /**
+     * Many watch apps write heart rate all day but no resting value. The calmest tenth of a day's readings comes
+     * close to it. Too few readings say nothing, so they give null.
+     */
+    fun resting(bpm: List<Int>): Int? {
+        if (bpm.size < 20) return null
+        val calm = bpm.sorted().take(maxOf(3, bpm.size / 10))
+        return calm.average().toInt()
     }
 }

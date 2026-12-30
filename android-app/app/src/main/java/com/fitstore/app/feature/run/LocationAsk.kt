@@ -49,7 +49,8 @@ fun rememberLocationAsk(onChange: () -> Unit): () -> Unit {
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { answer ->
         changed()
         // Android stops showing the question after two refusals. Then only the settings page helps.
-        if (answer[Manifest.permission.ACCESS_FINE_LOCATION] != true && activity?.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION) == false) {
+        // Picking "Approximate" is an answer too, so only a full refusal leads there.
+        if (answer.values.none { it } && !context.has(Manifest.permission.ACCESS_COARSE_LOCATION) && activity?.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION) == false) {
             runCatching { settings.launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) }
         }
     }

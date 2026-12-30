@@ -12,6 +12,7 @@ import androidx.health.connect.client.records.metadata.DataOrigin
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
+import com.fitstore.app.core.domain.HeartRateMath
 import com.fitstore.app.core.model.DayHealth
 import com.fitstore.app.core.model.HealthAccess
 import com.fitstore.app.core.model.HealthData
@@ -91,15 +92,20 @@ class HealthReader(private val client: HealthConnectClient, private val zone: Zo
         // Health Connect adds these up itself and leaves out steps counted by both the phone and the watch.
         val steps = if (HealthData.Steps in allowed) quietly { client.aggregate(AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), TimeRangeFilter.between(midnight, now)))[StepsRecord.COUNT_TOTAL]?.toInt() } else null
         val sleep = if (HealthData.Sleep in allowed) quietly {
-            val evening = midnight - Duration.ofHours(6)
-            client.aggregate(AggregateRequest(setOf(SleepSessionRecord.SLEEP_DURATION_TOTAL), TimeRangeFilter.between(evening, now)))[SleepSessionRecord.SLEEP_DURATION_TOTAL]?.toMinutes()?.toInt()
+            // From noon yesterday, so a night that began early still counts in full.
+            val from = midnight - Duration.ofHours(12)
+            val total = client.aggregate(AggregateRequest(setOf(SleepSessionRecord.SLEEP_DURATION_TOTAL), TimeRangeFilter.between(from, now)))[SleepSessionRecord.SLEEP_DURATION_TOTAL]
+            total?.toMinutes()?.toInt()?.takeIf { it > 0 } ?: client.readRecords(ReadRecordsRequest(SleepSessionRecord::class, TimeRangeFilter.between(from, now))).records
+                .sumOf { Duration.between(it.startTime, it.endTime).toMinutes() }.toInt().takeIf { it > 0 }
         } else null
-        val latest = if (HealthData.HeartRate in allowed) quietly {
-            client.readRecords(ReadRecordsRequest(HeartRateRecord::class, back(1), ascendingOrder = false, pageSize = 20)).records.flatMap { it.samples }.maxByOrNull { it.time }
+        // Some apps write a reading only every few hours, or sync once a day, so this looks back a week.
+        val samples = if (HealthData.HeartRate in allowed) quietly {
+            client.readRecords(ReadRecordsRequest(HeartRateRecord::class, back(7), ascendingOrder = false, pageSize = 200)).records.flatMap { it.samples }
         } else null
+        val latest = samples?.maxByOrNull { it.time }
         val resting = if (HealthData.HeartRate in allowed) quietly {
             client.readRecords(ReadRecordsRequest(RestingHeartRateRecord::class, back(7), ascendingOrder = false, pageSize = 1)).records.firstOrNull()?.beatsPerMinute?.toInt()
-        } else null
+        } ?: samples?.let { list -> HeartRateMath.resting(list.filter { it.time > now - Duration.ofDays(1) }.map { it.beatsPerMinute.toInt() }) } else null
         val workouts = if (HealthData.Exercise in allowed) quietly {
             client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, back(7), ascendingOrder = false, pageSize = 5)).records.map {
                 val name = it.title?.takeIf(String::isNotBlank) ?: Workouts[it.exerciseType] ?: "Workout"

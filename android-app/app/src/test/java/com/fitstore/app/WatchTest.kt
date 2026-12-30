@@ -75,6 +75,11 @@ class WatchTest {
         assertEquals(DeviceKind.Band, HeartRate.kindOf("HUAWEI Band 9"))
         assertEquals(DeviceKind.Strap, HeartRate.kindOf("Polar H10 A1B2"))
         assertEquals(DeviceKind.Other, HeartRate.kindOf("XR-22"))
+        assertEquals(DeviceKind.Watch, HeartRate.kindOf("boAt Wave Call"))
+        assertEquals(DeviceKind.Watch, HeartRate.kindOf("Noise ColorFit Pro 5"))
+        assertEquals(DeviceKind.Band, HeartRate.kindOf("Xiaomi Smart Band 9"))
+        assertEquals(DeviceKind.Other, HeartRate.kindOf("boAt Airdopes 141"))
+        assertEquals(DeviceKind.Other, HeartRate.kindOf("OnePlus Buds 3"))
     }
 
     private fun allow() {
@@ -114,7 +119,7 @@ class WatchTest {
         callback.onScanResult(1, result(remote))
         settle()
         assertEquals(listOf("Forerunner 265"), (repo.state.value as WearableState.Scanning).devices.map { it.name })
-        settle(12_500)
+        settle(15_500)
         val found = repo.state.value as WearableState.Found
         assertEquals(1, found.devices.size)
 

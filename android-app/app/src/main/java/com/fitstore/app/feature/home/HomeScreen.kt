@@ -13,6 +13,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -24,8 +25,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewModelScope
 import com.fitstore.app.core.data.AccountRepository
 import com.fitstore.app.core.data.CatalogRepository
@@ -33,6 +37,7 @@ import com.fitstore.app.core.data.FoodRepository
 import com.fitstore.app.core.data.HealthRepository
 import com.fitstore.app.core.data.OrderRepository
 import com.fitstore.app.core.data.RunRepository
+import com.fitstore.app.core.data.WearableRepository
 import com.fitstore.app.core.data.WorkoutRepository
 import com.fitstore.app.core.data.on
 import com.fitstore.app.core.designsystem.Bar
@@ -65,6 +70,7 @@ import com.fitstore.app.core.domain.WeeklyReportBuilder
 import com.fitstore.app.core.domain.greeting
 import com.fitstore.app.core.domain.grouped
 import com.fitstore.app.core.domain.rupees
+import com.fitstore.app.core.model.Beat
 import com.fitstore.app.core.model.DayHealth
 import com.fitstore.app.core.model.FoodDay
 import com.fitstore.app.core.model.Order
@@ -82,6 +88,7 @@ import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
 import javax.inject.Inject
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -107,9 +114,12 @@ class HomeViewModel @Inject constructor(
     private val workouts: WorkoutRepository,
     runs: RunRepository,
     orders: OrderRepository,
-    health: HealthRepository,
+    private val health: HealthRepository,
     catalog: CatalogRepository,
+    watch: WearableRepository,
 ) : ViewModel() {
+    /** Live from a connected watch, band or strap. */
+    val beat: StateFlow<Beat?> = watch.heartRate
     private val training = combine(workouts.history, workouts.active, runs.history) { h, a, r -> Triple(h, a, r) }
     private val products = flow { emit(emptyList<Product>()); emit(catalog.products()) }
 
@@ -126,6 +136,9 @@ class HomeViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun start(plan: WorkoutPlan) = workouts.start(plan)
+
+    /** Watch apps sync now and then, so Home looks again while it is open. */
+    fun refreshHealth() = health.refresh()
 }
 
 @Composable
@@ -133,6 +146,16 @@ fun HomeScreen(go: Navigator, vm: HomeViewModel = hiltViewModel(), updates: Upda
     val update by updates.state.collectAsStateWithLifecycle()
     var updating by rememberSaveable { mutableStateOf(false) }
     val state by vm.state.collectAsStateWithLifecycle()
+    val beat by vm.beat.collectAsStateWithLifecycle()
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner) {
+        owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                vm.refreshHealth()
+                delay(60_000)
+            }
+        }
+    }
     val s = state
     FitScreen(
         Pillar.Home,
@@ -169,7 +192,8 @@ fun HomeScreen(go: Navigator, vm: HomeViewModel = hiltViewModel(), updates: Upda
             Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
                 GlassCard(Modifier.weight(1f), onClick = { go.to(Routes.HEALTH) }) {
                     Icon(FitIcons.HeartPulse, null, Modifier.size(22.dp), tint = Fit.colors.danger)
-                    Stat("${s.health.restingHeartRate ?: "--"}", "Resting heart rate", unit = "bpm")
+                    Stat("${beat?.bpm ?: s.health.latestHeartRate ?: "--"}", if (beat != null) "Heart rate now" else "Heart rate", unit = "bpm")
+                    Text("Resting ${s.health.restingHeartRate?.let { "$it bpm" } ?: "--"}", style = Fit.type.labelSmall, color = Fit.colors.textMuted)
                 }
                 GlassCard(Modifier.weight(1f), onClick = { go.to(Routes.HEALTH) }) {
                     Icon(FitIcons.Moon, null, Modifier.size(22.dp), tint = Fit.colors.iris)
